@@ -68,6 +68,11 @@ final class Consultas {
         return r.path("id");
     }
 
+    /** POST /consultas/{id}/cancelar, sem conferir o status. */
+    static Response cancelar(Keycloak.Usuario usuario, String id) {
+        return Api.como(usuario).post("/consultas/" + id + "/cancelar");
+    }
+
     static void confere(Response r, String status, String motivo, String acao) {
         Verifica.campo(r, "status", status, acao);
         Verifica.campo(r, "motivo", motivo, acao);
