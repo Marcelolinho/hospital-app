@@ -38,7 +38,8 @@ Fatias: 0 esqueleto, 1 cadastros, 2 agendar, 3 cancelar, 4 lembretes, 5 relatór
 | Ler especialidades e médicos | sim | sim | sim |
 | Ler, editar e excluir pacientes | todos | não | o próprio |
 | Criar paciente | não | não | o próprio |
-| Agendar e cancelar consulta | não | não | as próprias |
+| Agendar consulta | não | não | as próprias |
+| Cancelar consulta | qualquer uma | não | as próprias, com 24h ou mais |
 | Ler consultas | todas | a própria agenda | as próprias |
 | Relatórios | sim | não | não |
 
