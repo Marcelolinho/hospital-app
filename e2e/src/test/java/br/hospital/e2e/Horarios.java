@@ -62,6 +62,11 @@ final class Horarios {
         return t.withZoneSameInstant(ZoneOffset.UTC).format(QUERY);
     }
 
+    /** Valor para query string; textos que não são data (por exemplo "ontem") passam como estão. */
+    static String query(ZonedDateTime t, String textoLivre) {
+        return t == null ? textoLivre : query(t);
+    }
+
     static void mesmoInstante(Object texto, ZonedDateTime esperado, String acao) {
         assertEquals(esperado.toInstant(), OffsetDateTime.parse((String) texto).toInstant(),
                 acao + ": \"inicio\" deveria ser o mesmo instante pedido, mas foi " + texto);
