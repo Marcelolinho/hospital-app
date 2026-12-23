@@ -30,6 +30,23 @@ final class Keycloak {
         return new Usuario(claim(token, "sub"), token);
     }
 
+    private static Usuario adminEmCache;
+    private static long adminObtidoEm;
+
+    /** Token do ADMIN reaproveitado por até 60 s, para não repetir o login a cada helper. */
+    static synchronized Usuario admin() {
+        if (adminEmCache == null || System.currentTimeMillis() - adminObtidoEm > 60_000) {
+            adminEmCache = loginAdmin();
+            adminObtidoEm = System.currentTimeMillis();
+        }
+        return adminEmCache;
+    }
+
+    /** Diz se o usuário ainda existe no Keycloak (consulta pela Admin API). */
+    static boolean usuarioExiste(String id) {
+        return given().auth().oauth2(tokenDoHarness()).get(ADMIN_API + "/users/" + id).statusCode() == 200;
+    }
+
     /** Cria um usuário novo com o papel dado e devolve seu sub e token. */
     static Usuario criarUsuario(String papel) {
         String admin = tokenDoHarness();
