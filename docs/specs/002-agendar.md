@@ -38,7 +38,7 @@ O paciente pede uma consulta, o pedido passa pelo Kafka e o resultado aparece no
 | `GET /consultas/{id}` | autenticado | 200 | 404 não processada, inexistente ou de outro usuário |
 | `GET /consultas?de=&ate=&page=&size=` | autenticado | 200 paginado | 400 |
 
-A listagem ordena por início, inclui todos os status e segue o escopo por papel. `de` e `ate` são opcionais.
+A listagem ordena por início, inclui todos os status e segue o escopo por papel. A agenda do médico inclui as REJEITADA que o citam. Usuário MEDICO sem cadastro ativo recebe lista vazia. `de` e `ate` são opcionais.
 
 ```jsonc
 // POST /consultas
@@ -77,4 +77,215 @@ O evento sai depois do commit. Se o serviço cair entre os dois, o evento se per
 Dois comandos simultâneos para o mesmo slot, comando repetido, dead-letter e evict do cache.
 
 ## Cenários
-Aguardando o usuário.
+Cada cenário é um teste e2e; o identificador é a tag `@E2E-NNN-NN`. Um Esquema do Cenário é um teste parametrizado, com um caso por linha de Exemplos.
+
+Convenções:
+- "Médico novo": criado pelo ADMIN, com especialidade e CRM inéditos. "Paciente cadastrado": usuário PACIENTE novo, com cadastro de CPF e telefone inéditos.
+- "Horário livre": início futuro, no fuso America/Sao_Paulo, em :00 ou :30, exclusivo do teste (nenhum outro teste usa o mesmo médico ou paciente nesse horário). "Daqui a Nh" significa o primeiro horário livre depois de agora + N horas.
+- "Processada": o teste repete GET /consultas/{id} até sair do 404 (Awaitility, limite de 30 s). Antes disso, nada é afirmado sobre o GET.
+
+```gherkin
+# language: pt
+Funcionalidade: Agendar e consultar consultas
+
+  @E2E-002-01
+  Esquema do Cenário: Paciente agenda uma consulta e ela fica AGENDADA
+    Dado um paciente cadastrado e um médico novo
+    Quando o paciente faz POST /consultas com o médico e um horário livre daqui a 48h terminando em <minuto>
+    Então a resposta é 202 com "id" e "status" "SOLICITADA"
+    E depois de processada, GET /consultas/{id} responde 200
+    E o corpo tem "medicoId" do médico, "pacienteId" do cadastro do paciente, o "inicio" pedido (mesmo instante), "status" "AGENDADA" e "motivo" nulo
+
+    Exemplos:
+      | minuto |
+      | :00    |
+      | :30    |
+
+  @E2E-002-02
+  Esquema do Cenário: O horário é avaliado no fuso America/Sao_Paulo, qualquer que seja o offset enviado
+    Dado um paciente cadastrado e um médico novo
+    Quando o paciente faz POST /consultas com o início "<inicio>", que é um horário livre às 14:30 em São Paulo
+    Então a resposta é 202
+    E depois de processada, a consulta tem "status" "AGENDADA"
+
+    Exemplos:
+      | inicio                      |
+      | 2027-03-10T14:30:00-03:00   |
+      | 2027-03-10T17:30:00Z        |
+      | 2027-03-11T03:15:00+09:45   |
+
+  @E2E-002-03
+  Cenário: O mesmo médico atende horários consecutivos
+    Dado dois pacientes cadastrados e um médico novo
+    Quando o primeiro paciente agenda às 10:00 e o segundo às 10:30 do mesmo dia, ambos com o médico
+    Então as duas consultas, depois de processadas, estão "AGENDADA"
+
+  @E2E-002-04
+  Esquema do Cenário: Pedido que viola uma regra de domínio é aceito (202) e depois fica REJEITADA com o motivo
+    Dado <situação>
+    Quando o paciente faz POST /consultas com <pedido>
+    Então a resposta é 202 com "status" "SOLICITADA"
+    E depois de processada, GET /consultas/{id} responde 200 com "status" "REJEITADA" e "motivo" "<motivo>"
+    E "pacienteId" é <pacienteId>
+
+    Exemplos:
+      | situação                                           | pedido                                         | motivo                  | pacienteId            |
+      | paciente cadastrado, médico novo                   | início daqui a 48h em :15                      | SLOT_INVALIDO           | o id do cadastro      |
+      | paciente cadastrado, médico novo                   | início daqui a 48h em :45                      | SLOT_INVALIDO           | o id do cadastro      |
+      | paciente cadastrado, médico novo                   | início daqui a 48h em :30:15 (com segundos)    | SLOT_INVALIDO           | o id do cadastro      |
+      | paciente cadastrado, médico novo                   | início ontem às 10:00                          | DATA_NO_PASSADO         | o id do cadastro      |
+      | usuário PACIENTE novo, sem cadastro                | médico novo, horário livre daqui a 48h         | PACIENTE_NAO_CADASTRADO | nulo                  |
+      | paciente que cadastrou e depois excluiu o cadastro | médico novo, horário livre daqui a 48h         | PACIENTE_NAO_CADASTRADO | nulo                  |
+      | paciente cadastrado                                | um medicoId que nunca existiu, horário livre   | MEDICO_NAO_ENCONTRADO   | o id do cadastro      |
+      | paciente cadastrado, médico excluído pelo ADMIN    | o médico excluído, horário livre daqui a 48h   | MEDICO_INATIVO          | o id do cadastro      |
+
+  @E2E-002-05
+  Cenário: Médico já ocupado no horário rejeita o segundo paciente
+    Dado dois pacientes cadastrados e um médico novo
+    E o primeiro paciente com consulta AGENDADA com o médico num horário livre
+    Quando o segundo paciente faz POST /consultas com o mesmo médico e o mesmo horário
+    Então depois de processada, a consulta do segundo está "REJEITADA" com "motivo" "MEDICO_OCUPADO"
+    E a consulta do primeiro continua "AGENDADA"
+
+  @E2E-002-06
+  Cenário: Paciente já ocupado no horário é rejeitado, e a rejeição não ocupa o horário do outro médico
+    Dado um paciente P e um paciente Q cadastrados, e os médicos novos A e B
+    E P com consulta AGENDADA com o médico A num horário livre
+    Quando P faz POST /consultas com o médico B no mesmo horário
+    Então depois de processada, a consulta de P com B está "REJEITADA" com "motivo" "PACIENTE_OCUPADO"
+    Quando Q faz POST /consultas com o médico B no mesmo horário
+    Então depois de processada, a consulta de Q está "AGENDADA"
+
+  @E2E-002-07
+  Esquema do Cenário: Com várias violações, vale o primeiro motivo da ordem de precedência
+    Dado um pedido que viola <violações>
+    Quando o pedido é enviado por POST /consultas
+    Então depois de processada, a consulta está "REJEITADA" com "motivo" "<motivo>"
+
+    Exemplos:
+      | violações                                                              | motivo                  |
+      | início em :15 e no passado                                             | SLOT_INVALIDO           |
+      | início no passado (em :00) e paciente sem cadastro                     | DATA_NO_PASSADO         |
+      | paciente sem cadastro e médico que nunca existiu                       | PACIENTE_NAO_CADASTRADO |
+      | médico ocupado e paciente ocupado no mesmo horário                     | MEDICO_OCUPADO          |
+
+  @E2E-002-08
+  Esquema do Cenário: Forma inválida do pedido é recusada na hora pelo gateway
+    Dado um paciente cadastrado
+    Quando ele faz POST /consultas com o corpo <corpo>
+    Então a resposta é 400
+
+    Exemplos:
+      | corpo                                                                    |
+      | {"inicio": "<horário livre>"} (sem medicoId)                             |
+      | {"medicoId": "<uuid>"} (sem inicio)                                      |
+      | {"medicoId": "não-é-uuid", "inicio": "<horário livre>"}                  |
+      | {"medicoId": "<uuid>", "inicio": "amanhã às 10"}                         |
+      | {"medicoId": "<uuid>", "inicio": "<horário livre>", "extra": 1}          |
+      | {"medicoId": "<uuid>", "inicio": "<horário livre>"  (JSON malformado)    |
+      | (corpo vazio)                                                            |
+
+  @E2E-002-09
+  Esquema do Cenário: Só o PACIENTE agenda
+    Dado um médico novo
+    Quando <ator> faz POST /consultas com um pedido bem formado
+    Então a resposta é <status>
+
+    Exemplos:
+      | ator                | status |
+      | o ADMIN             | 403    |
+      | um usuário MEDICO   | 403    |
+      | ninguém (sem token) | 401    |
+
+  @E2E-002-10
+  Esquema do Cenário: Quem pode ler uma consulta
+    Dado uma consulta AGENDADA do paciente P com o médico M (usuário MEDICO com cadastro de médico apontando para o sub dele)
+    E a consulta já lida por P, o que a coloca no cache
+    Quando <leitor> faz GET /consultas/{id}
+    Então a resposta é <status>
+
+    Exemplos:
+      | leitor                                         | status |
+      | o paciente P                                   | 200    |
+      | outro paciente cadastrado Q                    | 404    |
+      | o usuário do médico M                          | 200    |
+      | outro usuário MEDICO, de outro médico          | 404    |
+      | o ADMIN                                        | 200    |
+
+  @E2E-002-11
+  Esquema do Cenário: Consulta inexistente ou sem token
+    Quando <ator> faz GET /consultas/<id>
+    Então a resposta é <status>
+
+    Exemplos:
+      | ator                | id                      | status |
+      | um paciente         | um uuid que nunca existiu | 404  |
+      | o ADMIN             | um uuid que nunca existiu | 404  |
+      | ninguém (sem token) | um uuid qualquer        | 401    |
+
+  @E2E-002-12
+  Cenário: Paciente lista só as próprias consultas, ordenadas por início, com todos os status
+    Dado o paciente P com uma consulta AGENDADA às 11:00 e uma REJEITADA (médico inexistente) às 09:00 de um dia futuro exclusivo
+    E o paciente Q com uma consulta AGENDADA às 10:00 desse mesmo dia
+    Quando P faz GET /consultas com de e ate cobrindo só esse dia
+    Então a resposta é 200
+    E "content" tem exatamente 2 itens, a REJEITADA (09:00) e depois a AGENDADA (11:00)
+    E nenhum item é a consulta de Q
+
+  @E2E-002-13
+  Cenário: Filtros de e ate: de inclusivo, ate exclusivo, ambos opcionais
+    Dado o paciente P com consultas AGENDADA nos horários S1 < S2 < S3, todos futuros e exclusivos
+    Quando P lista com de=S1 e ate=S3
+    Então "content" tem S1 e S2, nessa ordem, e não tem S3
+    Quando P lista só com ate=S2
+    Então "content" tem exatamente S1
+    Quando P lista só com de=S2
+    Então "content" tem S2 e S3, nessa ordem
+    Quando P lista sem de nem ate
+    Então "content" tem S1, S2 e S3, nessa ordem
+
+  @E2E-002-14
+  Cenário: A listagem é paginada
+    Dado o paciente P com 3 consultas AGENDADA em horários futuros distintos
+    Quando P faz GET /consultas?page=0&size=2
+    Então "content" tem 2 itens, "page" é 0, "size" é 2, "totalElements" é 3 e "totalPages" é 2
+    Quando P faz GET /consultas?page=1&size=2
+    Então "content" tem 1 item, o de maior início, e "page" é 1
+
+  @E2E-002-15
+  Cenário: Médico lista só a própria agenda
+    Dado o médico M1 (com usuário MEDICO) e o médico M2 (com outro usuário MEDICO), cada um com uma consulta AGENDADA no mesmo dia futuro exclusivo
+    Quando o usuário de M1 faz GET /consultas com de e ate cobrindo esse dia
+    Então "content" tem exatamente a consulta de M1
+
+  @E2E-002-16
+  Cenário: ADMIN lista as consultas de todos
+    Dado duas consultas AGENDADA de pacientes diferentes com médicos diferentes, no mesmo dia futuro exclusivo
+    Quando o ADMIN faz GET /consultas com de e ate cobrindo esse dia
+    Então "content" tem exatamente essas duas consultas, ordenadas por início
+
+  @E2E-002-17
+  Esquema do Cenário: Parâmetros inválidos ou sem token na listagem
+    Quando <ator> faz GET /consultas<query>
+    Então a resposta é <status>
+
+    Exemplos:
+      | ator                | query         | status |
+      | um paciente         | ?de=ontem     | 400    |
+      | um paciente         | ?ate=ontem    | 400    |
+      | ninguém (sem token) |               | 401    |
+
+  @E2E-002-18
+  Esquema do Cenário: Não se exclui médico nem paciente com consulta AGENDADA futura
+    Dado uma consulta AGENDADA futura do paciente P com o médico M
+    Quando o ADMIN ou o próprio paciente faz <operação>
+    Então a resposta é 409
+    E a consulta continua "AGENDADA"
+    E o médico e o paciente continuam legíveis (GET responde 200)
+
+    Exemplos:
+      | operação                    |
+      | DELETE /medicos/{id de M}   |
+      | DELETE /pacientes/me (P)    |
+      | DELETE /pacientes/{id de P} |
+```
