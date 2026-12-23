@@ -7,6 +7,13 @@ spring:
   datasource:
     hikari:
       connection-timeout: 5000 # banco fora do ar falha em 5 s, não nos 30 s padrão: a espera entre tentativas fica no handler
+      # Limites do driver: banco pendurado (não só parado) devolve erro em vez de prender a thread para sempre. Valem
+      # em qualquer ambiente, não só no compose. socketTimeout é o freio final; query-timeout (abaixo) cancela antes, num banco vivo.
+      data-source-properties:
+        socketTimeout: 8
+        connectTimeout: 5
+        cancelSignalTimeout: 2 # o cancelamento do query-timeout também pendura num banco pausado
+        tcpKeepAlive: true
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
@@ -38,8 +45,15 @@ spring:
       timeout: 500ms
       connect-timeout: 500ms
   flyway:
+    # conexão própria, sem os limites do driver: uma migration longa (create index) não pode ser cortada
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
     schemas: consultas
     default-schema: consultas
+  jdbc:
+    template:
+      query-timeout: 5s # consulta lenta não prende a thread sem limite; o socketTimeout (8 s) cobre o banco pendurado
   security:
     oauth2:
       resourceserver:

@@ -47,6 +47,7 @@ services:
       POSTGRES_USER: hospital
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hospital}
       LEMBRETES_DB_PASSWORD: ${LEMBRETES_DB_PASSWORD:-lembretes}
+      RELATORIOS_DB_PASSWORD: ${RELATORIOS_DB_PASSWORD:-relatorios}
     volumes:
       - pgdata:/var/lib/postgresql/data
       # roda só quando o volume nasce: ver o README se o volume já existia
@@ -112,9 +113,12 @@ services:
     environment:
       <<: *keycloak-jwt
       CONSULTAS_URL: http://consultas:8080
+      RELATORIOS_URL: http://relatorios:8080
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       kafka:
+        condition: service_healthy
+      relatorios:
         condition: service_healthy
       consultas:
         condition: service_healthy
@@ -162,6 +166,30 @@ services:
       consultas:
         condition: service_healthy # as tabelas do schema consultas existem
       wiremock:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  relatorios:
+    build:
+      context: ..
+      dockerfile: services/relatorios/Dockerfile
+    environment:
+      <<: *keycloak-jwt
+      DB_URL: jdbc:postgresql://postgres:5432/hospital
+      DB_USER: relatorios
+      DB_PASSWORD: ${RELATORIOS_DB_PASSWORD:-relatorios}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis}
+      RELATORIO_CACHE_TTL: 60s
+    depends_on:
+      consultas:
+        condition: service_healthy # as tabelas do schema consultas existem
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]

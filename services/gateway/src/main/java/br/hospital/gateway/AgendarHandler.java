@@ -92,7 +92,10 @@ class AgendarHandler {
             throw new IllegalArgumentException();
         }
         try {
-            OffsetDateTime.parse(p.inicio()); // exige offset
+            var inicio = OffsetDateTime.parse(p.inicio()); // exige offset
+            if (inicio.getYear() < 1 || inicio.getYear() > 9999) { // o Postgres não guarda datas muito além: seria 202 e nunca processada
+                throw new IllegalArgumentException();
+            }
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException();
         }

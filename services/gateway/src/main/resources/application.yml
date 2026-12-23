@@ -31,6 +31,10 @@ spring:
               uri: ${CONSULTAS_URL}
               predicates:
                 - Path=/me,/especialidades/**,/medicos/**,/pacientes/**,/consultas/**
+            - id: relatorios
+              uri: ${RELATORIOS_URL}
+              predicates:
+                - Path=/relatorios/**
 
 management:
   endpoints:

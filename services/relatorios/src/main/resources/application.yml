@@ -1,0 +1,49 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: relatorios
+  datasource:
+    hikari:
+      connection-timeout: 5000 # banco fora do ar: falha em 5 s (503), não nos 30 s padrão
+      # Limites do driver: banco pendurado (não só parado) devolve erro em vez de prender a thread para sempre. Valem
+      # em qualquer ambiente, não só no compose. socketTimeout é o freio final; query-timeout (abaixo) cancela antes, num banco vivo.
+      data-source-properties:
+        socketTimeout: 8
+        connectTimeout: 5
+        cancelSignalTimeout: 2 # o cancelamento do query-timeout também pendura num banco pausado
+        tcpKeepAlive: true
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jdbc:
+    template:
+      query-timeout: 5s # consulta lenta não prende a thread sem limite; o socketTimeout (8 s) cobre o banco pendurado
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 500ms
+      connect-timeout: 500ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # issuer (o que o token declara) e JWKS (como o serviço alcança o Keycloak) diferem: spec 000
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI}
+
+app:
+  cache:
+    ttl: ${RELATORIO_CACHE_TTL:60s}
+
+management:
+  health:
+    redis:
+      enabled: false # Redis fora do ar não deve derrubar o health: o relatório segue pelo banco
+  endpoints:
+    web:
+      exposure:
+        include: health

@@ -8,12 +8,9 @@ import br.hospital.consultas.domain.Horario;
 import br.hospital.consultas.domain.Motivo;
 import br.hospital.consultas.domain.Papel;
 import br.hospital.consultas.domain.StatusConsulta;
-import br.hospital.consultas.domain.ValidacaoException;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
@@ -59,20 +56,9 @@ class ConsultaController {
     Pagina<Resposta> listar(Authentication auth, @RequestParam(required = false) String de,
                             @RequestParam(required = false) String ate, @RequestParam(defaultValue = "0") int page,
                             @RequestParam(defaultValue = "20") int size) {
-        var p = service.listar(ator(auth), instante(de), instante(ate), page, size);
+        var p = service.listar(ator(auth), Datas.instante(de), Datas.instante(ate), page, size);
         return new Pagina<>(p.content().stream().map(Resposta::de).toList(), p.page(), p.size(), p.totalElements(),
                 p.totalPages());
-    }
-
-    private static Instant instante(String texto) {
-        if (texto == null) {
-            return null;
-        }
-        try {
-            return OffsetDateTime.parse(texto).toInstant();
-        } catch (DateTimeParseException e) {
-            throw new ValidacaoException("data inválida: use ISO-8601 com offset");
-        }
     }
 
     /** Papel de maior privilégio do token: ADMIN, depois MEDICO, depois PACIENTE. */
