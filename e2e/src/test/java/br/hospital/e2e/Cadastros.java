@@ -15,6 +15,9 @@ final class Cadastros {
     record Paciente(Keycloak.Usuario usuario, String id, String nome, String cpf, String telefone) {
     }
 
+    record MedicoComUsuario(Keycloak.Usuario usuario, Medico medico) {
+    }
+
     private Cadastros() {
     }
 
@@ -55,6 +58,15 @@ final class Cadastros {
         var r = Verifica.status(Api.como(Keycloak.admin()).body(corpo).post("/medicos"), 201,
                 "Pré-condição: POST /medicos \"" + corpo.get("nome") + "\"");
         return new Medico(r.path("id"), r.path("nome"), r.path("crm"), r.path("keycloakUserId"), e);
+    }
+
+    /** Médico cujo keycloakUserId é o sub de um usuário MEDICO real do Keycloak. */
+    static MedicoComUsuario medicoComUsuario() {
+        Keycloak.Usuario usuario = Keycloak.criarUsuario("MEDICO");
+        Especialidade e = especialidade("Cardiologia");
+        Map<String, Object> corpo = corpoMedico("Ana Souza " + Dados.token(), e);
+        corpo.put("keycloakUserId", usuario.sub());
+        return new MedicoComUsuario(usuario, medico(corpo, e));
     }
 
     static void excluirMedico(String id) {
