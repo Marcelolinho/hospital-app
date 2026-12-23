@@ -3,7 +3,7 @@
 Aplicação de teste de agendamento de consultas, desenvolvida por fatias (specs em `docs/specs/`).
 
 - **gateway**: valida o JWT, roteia para o MS Consultas e trata `POST /consultas`, que publica o pedido no Kafka e responde 202.
-- **consultas**: MS Consultas (hexagonal), dono do schema `consultas` no Postgres; consome os comandos, grava a consulta e publica o evento.
+- **consultas**: MS Consultas (hexagonal), dono do schema `consultas` no Postgres; consome os comandos, grava a consulta, publica o evento e cancela de forma síncrona (`POST /consultas/{id}/cancelar`).
 - **infra**: Postgres, Keycloak, Kafka (um nó, KRaft) e Redis (cache de `GET /consultas/{id}` e `GET /medicos`).
 
 ## Subir

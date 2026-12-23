@@ -16,6 +16,7 @@ import tools.jackson.core.type.TypeReference;
 class MedicoCacheado implements MedicoRepositorio {
 
     static final String LISTAS = "medicos:*";
+    static final String MARCADOR = "inv:medicos";
 
     private final MedicoRepositorio banco;
     private final RedisCache cache;
@@ -28,27 +29,27 @@ class MedicoCacheado implements MedicoRepositorio {
     @Override
     public List<Medico> listar(UUID especialidadeId) {
         String chave = "medicos:" + (especialidadeId == null ? "todos" : especialidadeId);
-        return cache.lerOuBuscar(chave, new TypeReference<List<Medico>>() { }, () -> Optional.of(banco.listar(especialidadeId)))
+        return cache.lerOuBuscar(chave, MARCADOR, new TypeReference<List<Medico>>() { }, () -> Optional.of(banco.listar(especialidadeId)))
                 .orElseThrow();
     }
 
     @Override
     public void inserir(Medico m) {
         banco.inserir(m);
-        cache.removerPadraoAposCommit(LISTAS);
+        cache.removerPadraoAposCommit(LISTAS, MARCADOR);
     }
 
     @Override
     public boolean atualizar(Medico m) {
         boolean r = banco.atualizar(m);
-        cache.removerPadraoAposCommit(LISTAS);
+        cache.removerPadraoAposCommit(LISTAS, MARCADOR);
         return r;
     }
 
     @Override
     public boolean desativar(UUID id) {
         boolean r = banco.desativar(id);
-        cache.removerPadraoAposCommit(LISTAS);
+        cache.removerPadraoAposCommit(LISTAS, MARCADOR);
         return r;
     }
 

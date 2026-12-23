@@ -1,5 +1,6 @@
 package br.hospital.consultas.adapter.in.messaging;
 
+import br.hospital.consultas.adapter.Transitorio;
 import java.time.Duration;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.KafkaException;

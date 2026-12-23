@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.ScanOptions;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -35,8 +36,19 @@ public class RedisCache {
         this.ttl = ttl;
     }
 
+    /**
+     * Uma leitura que buscou no banco antes de uma escrita pode terminar de gravar no cache depois do evict e deixar o
+     * valor velho por até o TTL. Todo evict deixa um marcador por alguns segundos, e a gravação (atômica, em Lua) é
+     * descartada se o marcador existe. Só falha se a leitura levar mais que MARCADOR entre o banco e o Redis.
+     */
+    private static final DefaultRedisScript<Long> GRAVAR_SE_NAO_INVALIDADA = new DefaultRedisScript<>("""
+            if redis.call('exists', KEYS[2]) == 1 then return 0 end
+            redis.call('set', KEYS[1], ARGV[1], 'PX', ARGV[2])
+            return 1""", Long.class);
+    private static final Duration MARCADOR = Duration.ofSeconds(10);
+
     /** Lê do cache; no miss, busca na origem e grava, a menos que a origem devolva vazio (404 não é cacheado). */
-    <T> Optional<T> lerOuBuscar(String chave, TypeReference<T> tipo, Supplier<Optional<T>> origem) {
+    <T> Optional<T> lerOuBuscar(String chave, String marcador, TypeReference<T> tipo, Supplier<Optional<T>> origem) {
         try {
             String valor = redis.opsForValue().get(chave);
             if (valor != null) {
@@ -48,7 +60,8 @@ public class RedisCache {
         var encontrado = origem.get();
         encontrado.ifPresent(v -> {
             try {
-                redis.opsForValue().set(chave, json.writeValueAsString(v), ttl);
+                redis.execute(GRAVAR_SE_NAO_INVALIDADA, List.of(chave, marcador), json.writeValueAsString(v),
+                        String.valueOf(ttl.toMillis()));
             } catch (RuntimeException e) {
                 falha("escrita", e);
             }
@@ -57,9 +70,10 @@ public class RedisCache {
     }
 
     /** Remove uma chave exata (DEL direto, sem varrer o Redis), só depois do commit da transação em curso. */
-    void removerChaveAposCommit(String chave) {
+    void removerChaveAposCommit(String chave, String marcador) {
         aposCommit(() -> {
             try {
+                redis.opsForValue().set(marcador, "1", MARCADOR);
                 redis.delete(chave);
             } catch (RuntimeException e) {
                 falha("remoção", e);
@@ -68,9 +82,10 @@ public class RedisCache {
     }
 
     /** Remove as chaves que casam com o padrão (SCAN), só depois do commit. Só para as listas de médicos. */
-    void removerPadraoAposCommit(String padrao) {
+    void removerPadraoAposCommit(String padrao, String marcador) {
         aposCommit(() -> {
             try {
+                redis.opsForValue().set(marcador, "1", MARCADOR);
                 List<String> chaves = new ArrayList<>();
                 try (var cursor = redis.scan(ScanOptions.scanOptions().match(padrao).count(200).build())) {
                     cursor.forEachRemaining(chaves::add);

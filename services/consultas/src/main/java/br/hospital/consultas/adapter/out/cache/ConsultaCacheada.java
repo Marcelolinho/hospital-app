@@ -25,16 +25,36 @@ class ConsultaCacheada implements ConsultaRepositorio {
         this.cache = cache;
     }
 
+    private static String marcador(UUID id) {
+        return "inv:consulta:" + id;
+    }
+
     @Override
     public Optional<Consulta> buscar(UUID id) {
-        return cache.lerOuBuscar("consulta:" + id, new TypeReference<>() { }, () -> banco.buscar(id));
+        return cache.lerOuBuscar("consulta:" + id, marcador(id), new TypeReference<>() { }, () -> banco.buscar(id));
     }
 
     @Override
     public boolean inserir(Consulta c) {
         boolean gravou = banco.inserir(c);
-        cache.removerChaveAposCommit("consulta:" + c.id());
+        cache.removerChaveAposCommit("consulta:" + c.id(), marcador(c.id()));
         return gravou;
+    }
+
+    @Override
+    public void gravarCancelada(Consulta c) {
+        banco.gravarCancelada(c);
+        cache.removerChaveAposCommit("consulta:" + c.id(), marcador(c.id()));
+    }
+
+    @Override
+    public Optional<Consulta> buscarParaCancelar(UUID id) {
+        return banco.buscarParaCancelar(id);
+    }
+
+    @Override
+    public boolean pacienteOcupado(UUID pacienteId, Instant inicio) {
+        return banco.pacienteOcupado(pacienteId, inicio);
     }
 
     @Override

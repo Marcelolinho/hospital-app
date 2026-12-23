@@ -1,4 +1,6 @@
-package br.hospital.consultas.adapter.in.messaging;
+package br.hospital.consultas.adapter;
+
+import br.hospital.consultas.adapter.in.messaging.ComandoIlegivelException;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

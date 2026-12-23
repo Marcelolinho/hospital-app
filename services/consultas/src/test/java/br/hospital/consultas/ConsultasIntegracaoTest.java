@@ -12,6 +12,7 @@ import br.hospital.consultas.application.EspecialidadeService;
 import br.hospital.consultas.application.MedicoService;
 import br.hospital.consultas.application.PacienteService;
 import br.hospital.consultas.domain.ConflitoException;
+import br.hospital.consultas.domain.Consulta;
 import br.hospital.consultas.domain.Especialidade;
 import br.hospital.consultas.domain.Medico;
 import br.hospital.consultas.domain.NaoEncontradoException;
@@ -53,6 +54,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
     @Autowired JdbcClient jdbc;
     @Autowired KafkaTemplate<String, String> kafka;
     @Autowired StringRedisTemplate redis;
+    @Autowired RelogioDeTeste relogio;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(2);
 
@@ -266,6 +268,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
         consultas.processar(c);
         assertFalse(redis.hasKey(chave), "gravar a consulta deveria remover a chave");
 
+        redis.delete("inv:consulta:" + c.id()); // o marcador do evict dura 10 s; aqui o tempo "passou"
         assertEquals(c.id(), consultas.buscar(c.id(), admin).id());
         assertTrue(redis.hasKey(chave));
         String valor = redis.opsForValue().get(chave);
@@ -277,6 +280,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
         var paciente = novoPaciente();
         var c = new ComandoAgendar(UUID.randomUUID(), novoMedico().id(), paciente.sub(), slot());
         consultas.processar(c);
+        redis.delete("inv:consulta:" + c.id());
 
         consultas.buscar(c.id(), new Ator(paciente.sub(), Papel.PACIENTE)); // aquece o cache
         assertTrue(redis.hasKey("consulta:" + c.id()));
@@ -288,6 +292,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
     void listasDeMedicosSaoRemovidasPorEscritaEmMedicoOuEspecialidade() {
         Especialidade e = especialidades.criar("Esp " + UUID.randomUUID());
         String chave = "medicos:" + e.id();
+        redis.delete("inv:medicos"); // marcador de evicts de outros testes (dura 10 s)
 
         assertTrue(medicos.listar(e.id()).isEmpty());
         assertTrue(redis.hasKey(chave));
@@ -384,5 +389,152 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
             }
             return false;
         }
+    }
+
+    private Consulta agendada(Paciente paciente, Medico medico, Instant inicio) {
+        var c = new ComandoAgendar(UUID.randomUUID(), medico.id(), paciente.sub(), inicio);
+        consultas.processar(c);
+        assertEquals("AGENDADA", linha(c.id()).get("status"));
+        return consultas.buscar(c.id(), new Ator("admin", Papel.ADMIN));
+    }
+
+    private static final Ator ADMIN = new Ator("admin", Papel.ADMIN);
+
+    @Test
+    void cancelamentoRespeitaAsRegrasComRelogioFixo() {
+        var medico = novoMedico();
+        var paciente = novoPaciente();
+        var dono = new Ator(paciente.sub(), Papel.PACIENTE);
+        var inicio = slot();
+        try {
+            // paciente: exatamente 24h é aceito; 1 ms a menos, não
+            var c1 = agendada(paciente, medico, inicio);
+            relogio.fixar(inicio.minus(Duration.ofHours(24)).plusMillis(1));
+            assertThrows(br.hospital.consultas.domain.RegraDeNegocioException.class, () -> consultas.cancelar(c1.id(), dono));
+            assertEquals("AGENDADA", linha(c1.id()).get("status"));
+            relogio.fixar(inicio.minus(Duration.ofHours(24)));
+            assertEquals("CANCELADA", consultas.cancelar(c1.id(), dono).status().name());
+
+            // consulta já começada: 422 para os dois papéis
+            var c2 = agendada(paciente, medico, inicio);
+            relogio.fixar(inicio);
+            assertThrows(br.hospital.consultas.domain.RegraDeNegocioException.class, () -> consultas.cancelar(c2.id(), dono));
+            assertThrows(br.hospital.consultas.domain.RegraDeNegocioException.class, () -> consultas.cancelar(c2.id(), ADMIN));
+            relogio.fixar(inicio.plusSeconds(1));
+            assertThrows(br.hospital.consultas.domain.RegraDeNegocioException.class, () -> consultas.cancelar(c2.id(), ADMIN));
+
+            // ADMIN: sem limite de antecedência, até o instante do início
+            relogio.fixar(inicio.minusSeconds(1));
+            assertEquals("CANCELADA", consultas.cancelar(c2.id(), ADMIN).status().name());
+            // 409 vem antes do 422: já cancelada, mesmo com o início no passado
+            relogio.fixar(inicio.plusSeconds(1));
+            assertThrows(ConflitoException.class, () -> consultas.cancelar(c2.id(), ADMIN));
+        } finally {
+            relogio.soltar();
+        }
+    }
+
+    @Test
+    void cancelarOutraConsultaOuInexistenteEh404ParaOPaciente() {
+        var paciente = novoPaciente();
+        var c = agendada(paciente, novoMedico(), slot());
+
+        assertThrows(NaoEncontradoException.class, () -> consultas.cancelar(c.id(), new Ator("outro", Papel.PACIENTE)));
+        assertThrows(NaoEncontradoException.class, () -> consultas.cancelar(UUID.randomUUID(), ADMIN));
+        assertEquals("AGENDADA", linha(c.id()).get("status"));
+    }
+
+    @Test
+    void doisCancelamentosSimultaneosDaoUm200EUm409() throws Exception {
+        for (int n = 0; n < RODADAS; n++) {
+            var paciente = novoPaciente();
+            var c = agendada(paciente, novoMedico(), slot());
+            var dono = new Ator(paciente.sub(), Papel.PACIENTE);
+
+            // o cache aquecido não pode influir: a decisão é sobre o estado gravado
+            consultas.buscar(c.id(), dono);
+            var r = emParalelo(() -> consultas.cancelar(c.id(), dono), () -> consultas.cancelar(c.id(), ADMIN));
+
+            assertEquals(1, r.stream().filter(br.hospital.consultas.domain.Consulta.class::isInstance).count(), "rodada " + n + ": " + r);
+            assertEquals(1, r.stream().filter(ConflitoException.class::isInstance).count(), "rodada " + n + ": " + r);
+        }
+    }
+
+    @Test
+    void cancelarELiberarOSlotParaOutroPedidoNuncaRejeitaComMotivoFalso() throws Exception {
+        for (int n = 0; n < RODADAS; n++) {
+            var medico = novoMedico();
+            var p1 = novoPaciente();
+            var p2 = novoPaciente();
+            var inicio = slot();
+            var c1 = agendada(p1, medico, inicio);
+            var c2 = new ComandoAgendar(UUID.randomUUID(), medico.id(), p2.sub(), inicio);
+
+            emParalelo(() -> consultas.cancelar(c1.id(), ADMIN), () -> { consultas.processar(c2); return 1; });
+
+            var l = linha(c2.id());
+            if ("REJEITADA".equals(l.get("status"))) {
+                assertEquals("MEDICO_OCUPADO", l.get("motivo"), "rodada " + n);
+            }
+            long agendadas = jdbc.sql("select count(*) from consultas.consulta where medico_id = :m and inicio = :i and status = 'AGENDADA'")
+                    .param("m", medico.id()).param("i", inicio.atOffset(java.time.ZoneOffset.UTC)).query(Long.class).single();
+            assertTrue(agendadas <= 1, "rodada " + n);
+        }
+    }
+
+    @Test
+    void eventoCanceladaEPublicadoDepoisDoCancelamento() throws Exception {
+        var paciente = novoPaciente();
+        var c = agendada(paciente, novoMedico(), slot());
+
+        consultas.cancelar(c.id(), ADMIN);
+
+        String evento = Awaitility.await().atMost(Duration.ofSeconds(30)).until(() -> lerTopico("consultas.eventos", c.id() + "\"", 3),
+                e -> e != null && e.contains("CANCELADA"));
+        assertTrue(evento.contains("\"motivo\":null"), "motivo nulo deve aparecer: " + evento);
+    }
+
+    /** Última mensagem do tópico cujo texto contém o trecho, lendo desde o início; null se não achar no prazo. */
+    private String lerTopico(String topico, String trecho, int segundos) {
+        var props = new Properties();
+        props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
+        props.put(ConsumerConfig.GROUP_ID_CONFIG, "teste-" + UUID.randomUUID());
+        props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+        props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+        String achado = null;
+        try (var consumidor = new KafkaConsumer<String, String>(props)) {
+            consumidor.subscribe(List.of(topico));
+            long fim = System.nanoTime() + Duration.ofSeconds(segundos).toNanos();
+            while (System.nanoTime() < fim) {
+                for (var r : consumidor.poll(Duration.ofMillis(500))) {
+                    if (r.value() != null && r.value().contains(trecho.replace("\\\"", "\""))) {
+                        achado = r.value();
+                    }
+                }
+            }
+        }
+        return achado;
+    }
+
+    @Test
+    void cancelarRemoveAChaveEUmaLeituraAnteriorAoCancelamentoNaoGravaOValorVelho() {
+        var paciente = novoPaciente();
+        var c = agendada(paciente, novoMedico(), slot());
+        var dono = new Ator(paciente.sub(), Papel.PACIENTE);
+        redis.delete("inv:consulta:" + c.id());
+        consultas.buscar(c.id(), dono);
+        assertTrue(redis.hasKey("consulta:" + c.id()));
+
+        consultas.cancelar(c.id(), ADMIN);
+        assertFalse(redis.hasKey("consulta:" + c.id()), "cancelar deveria remover a chave");
+        assertTrue(redis.hasKey("inv:consulta:" + c.id()), "e deixar o marcador");
+
+        // uma leitura que tinha lido AGENDADA do banco antes do commit termina de gravar agora: é descartada
+        redis.opsForValue().set("consulta:" + c.id(), "x");
+        redis.delete("consulta:" + c.id());
+        consultas.buscar(c.id(), dono); // lê o banco (CANCELADA) e, com o marcador, nem tenta gravar
+        assertFalse(redis.hasKey("consulta:" + c.id()));
+        assertEquals("CANCELADA", consultas.buscar(c.id(), dono).status().name());
     }
 }

@@ -57,6 +57,26 @@ class ConsultaJdbc implements ConsultaRepositorio {
     }
 
     @Override
+    public boolean pacienteOcupado(UUID pacienteId, Instant inicio) {
+        return jdbc.sql("""
+                select exists (select 1 from consultas.consulta
+                               where paciente_id = :paciente and inicio = :inicio and status = 'AGENDADA')""")
+                .param("paciente", pacienteId).param("inicio", utc(inicio)).query(Boolean.class).single();
+    }
+
+    @Override
+    public Optional<Consulta> buscarParaCancelar(UUID id) {
+        return jdbc.sql("select " + COLUNAS + " from consultas.consulta where id = :id for update").param("id", id)
+                .query(this::mapear).optional();
+    }
+
+    @Override
+    public void gravarCancelada(Consulta c) {
+        jdbc.sql("update consultas.consulta set status = 'CANCELADA', motivo = null where id = :id")
+                .param("id", c.id()).update();
+    }
+
+    @Override
     public Optional<Consulta> buscar(UUID id) {
         return jdbc.sql("select " + COLUNAS + " from consultas.consulta where id = :id").param("id", id)
                 .query(this::mapear).optional();

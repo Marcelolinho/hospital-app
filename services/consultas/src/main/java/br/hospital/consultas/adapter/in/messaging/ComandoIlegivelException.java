@@ -1,8 +1,8 @@
 package br.hospital.consultas.adapter.in.messaging;
 
-class ComandoIlegivelException extends RuntimeException {
+public class ComandoIlegivelException extends RuntimeException {
 
-    ComandoIlegivelException() {
+    public ComandoIlegivelException() {
         super("comando ilegível");
     }
 }

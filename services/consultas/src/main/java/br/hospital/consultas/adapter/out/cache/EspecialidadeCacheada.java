@@ -25,14 +25,14 @@ class EspecialidadeCacheada implements EspecialidadeRepositorio {
     @Override
     public boolean renomear(Especialidade e) {
         boolean r = banco.renomear(e);
-        cache.removerPadraoAposCommit(MedicoCacheado.LISTAS);
+        cache.removerPadraoAposCommit(MedicoCacheado.LISTAS, MedicoCacheado.MARCADOR);
         return r;
     }
 
     @Override
     public void desativar(UUID id) {
         banco.desativar(id);
-        cache.removerPadraoAposCommit(MedicoCacheado.LISTAS);
+        cache.removerPadraoAposCommit(MedicoCacheado.LISTAS, MedicoCacheado.MARCADOR);
     }
 
     @Override
