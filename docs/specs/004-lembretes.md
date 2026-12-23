@@ -5,15 +5,17 @@ Enviar um SMS pelo Twilio antes de cada consulta agendada.
 
 ## Regras
 - A cada ciclo, o MS Lembretes busca consultas AGENDADA com início entre agora e agora + antecedência, ainda sem lembrete.
-- Para cada uma, envia o SMS e grava o lembrete. Consulta com lembrete gravado não recebe outro.
+- Para cada uma, grava a tentativa, envia o SMS e grava o resultado. Se não consegue gravar a tentativa, não envia.
+- Consulta com lembrete enviado não recebe outro.
 - Consulta marcada já dentro da janela recebe o SMS no ciclo seguinte.
-- Falha do Twilio (timeout, 4xx ou 5xx) não grava lembrete. Tenta no próximo ciclo, até o início da consulta.
+- Falha certa, em que o SMS não saiu (conexão recusada, 4xx ou 5xx): tenta em todo ciclo, até o início da consulta.
+- Resultado incerto, em que o SMS pode ter saído (timeout de leitura, conexão perdida depois do envio ou queda do serviço no meio): tenta só mais uma vez. Dois resultados incertos encerram a consulta, com log.
 - A falha de um envio não impede os demais do ciclo.
 - Usa o telefone atual do cadastro.
 - Telefone e corpo do SMS não vão para o log.
 
 ## Limites aceitos
-- Se o serviço cair entre o envio e a gravação, ou se o Twilio aceitar e a resposta se perder, o paciente recebe dois SMS.
+- Num resultado incerto, o paciente pode receber dois SMS, nunca mais que isso. Também pode não receber nenhum, se as duas tentativas incertas não saíram. É preferível a repetir o envio a cada ciclo: com o Twilio lento, foram 9 SMS em 90 s para uma só consulta.
 - Um número inválido é tentado em todo ciclo até a consulta começar.
 - Uma única réplica. Com mais de uma, o envio duplicaria; resolver antes da fatia 8.
 
@@ -37,7 +39,9 @@ Lembrete: consulta com Ana Souza (Cardiologia) em 10/03/2027 às 14:30.
 ```
 
 ### Tabela (schema `lembretes`)
-`lembrete(consulta_id PK, enviado_em, twilio_sid)`
+`lembrete(consulta_id PK, enviado_em null, twilio_sid null, incertas)`
+
+`enviado_em` null é tentativa em aberto. `incertas` conta os resultados incertos.
 
 ## Notas para o e2e
 - O WireMock publica a API e a administração (`/__admin`) em `http://localhost:8089`. O stub padrão, de baixa prioridade, responde 201 com `{"sid": "SM..."}` a qualquer envio. Cada teste usa um telefone único para achar seus SMS.
@@ -45,7 +49,7 @@ Lembrete: consulta com Ana Souza (Cardiologia) em 10/03/2027 às 14:30.
 - Consulta cancelada não é testável por e2e de forma confiável. O paciente só cancela fora da janela, e o ADMIN pode cancelar dentro dela, mas o SMS pode sair antes do cancelamento. Fica no teste do serviço.
 
 ## Testes no serviço
-Consulta cancelada, limites da janela e falha isolada dentro do ciclo.
+Consulta cancelada, limites da janela, falha isolada dentro do ciclo, resultado incerto e queda do serviço no meio do envio.
 
 ## Cenários
 Cada cenário é um teste e2e; o identificador é a tag `@E2E-NNN-NN`. Um Esquema do Cenário é um teste parametrizado, com um caso por linha de Exemplos.
