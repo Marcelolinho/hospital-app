@@ -1,0 +1,85 @@
+# Só para desenvolvimento: as senhas abaixo não valem fora daqui.
+name: hospital-app
+
+x-keycloak-jwt: &keycloak-jwt
+  KEYCLOAK_ISSUER_URI: http://localhost:8081/realms/hospital
+  KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/hospital/protocol/openid-connect/certs
+
+services:
+  postgres:
+    image: postgres:17.12
+    environment:
+      POSTGRES_DB: hospital
+      POSTGRES_USER: hospital
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hospital}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hospital -d hospital"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:-kcadmin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-kcadmin}
+      KC_HOSTNAME: http://localhost:8081
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/hospital-realm.json:/opt/keycloak/data/import/hospital-realm.json:ro
+    ports:
+      - "127.0.0.1:8081:8080"
+    healthcheck:
+      # a imagem não tem curl; /health/ready fica na porta de gestão (9000)
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  consultas:
+    build:
+      context: ..
+      dockerfile: services/consultas/Dockerfile
+    environment:
+      <<: *keycloak-jwt
+      DB_URL: jdbc:postgresql://postgres:5432/hospital
+      DB_USER: hospital
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-hospital}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: services/gateway/Dockerfile
+    environment:
+      <<: *keycloak-jwt
+      CONSULTAS_URL: http://consultas:8080
+    depends_on:
+      consultas:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+volumes:
+  pgdata:

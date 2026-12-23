@@ -1,0 +1,28 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # issuer (o que o token declara) e JWKS (como o serviço alcança o Keycloak) diferem: spec 000
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: consultas
+              uri: ${CONSULTAS_URL}
+              predicates:
+                - Path=/me
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

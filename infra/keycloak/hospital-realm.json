@@ -1,0 +1,73 @@
+{
+  "realm": "hospital",
+  "enabled": true,
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN"
+      },
+      {
+        "name": "MEDICO"
+      },
+      {
+        "name": "PACIENTE"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "hospital-app",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false
+    },
+    {
+      "clientId": "e2e-admin",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "e2e-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "acr",
+        "kc-admin-api"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@hospital.test",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Hospital",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "service-account-e2e-admin",
+      "enabled": true,
+      "serviceAccountClientId": "e2e-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
+    }
+  ]
+}

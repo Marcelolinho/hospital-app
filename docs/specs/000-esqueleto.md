@@ -24,7 +24,7 @@ Provar o caminho e2e → Keycloak → gateway → MS Consultas → Postgres ante
 | Keycloak | `http://localhost:8081` |
 | Usuário ADMIN | `admin` / `admin` |
 | Client de login | `hospital-app`, público, password grant |
-| Client do harness | `e2e-admin` / `e2e-secret`, confidencial, service account com `manage-users` e `view-realm` |
+| Client do harness | `e2e-admin` / `e2e-secret`, confidencial, service account com `manage-users` e `view-realm`; client scope `kc-admin-api`, exigido pela Admin API do Keycloak 26.8 |
 
 ### Issuer do Keycloak
 O e2e pega o token em `localhost:8081`, mas os serviços alcançam o Keycloak pela rede do compose. Por isso:
