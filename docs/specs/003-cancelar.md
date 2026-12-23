@@ -127,4 +127,16 @@ Funcionalidade: Cancelar consulta
     Então a resposta é 200 com "status" "CANCELADA"
     E a listagem de P que cobre o horário inclui a consulta
     E outro paciente cadastrado faz GET da mesma consulta e recebe 404
+
+  @E2E-003-09
+  Esquema do Cenário: O papel é checado antes da existência da consulta
+    Quando <ator> faz POST /consultas/<id>/cancelar
+    Então a resposta é <status>
+
+    Exemplos:
+      | ator                  | id                        | status |
+      | o ADMIN               | um uuid que nunca existiu | 403    |
+      | um usuário MEDICO     | um uuid que nunca existiu | 403    |
+      | um paciente cadastrado| um uuid que nunca existiu | 404    |
+      | um paciente cadastrado| "não-é-uuid"              | 400    |
 ```

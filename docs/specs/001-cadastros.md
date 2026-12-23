@@ -131,17 +131,19 @@ Funcionalidade: Cadastros de especialidades, médicos e pacientes
     Então a resposta é 204
 
   @E2E-001-08
-  Esquema do Cenário: Especialidade inexistente ou já excluída dá 404
+  Esquema do Cenário: Especialidade inexistente ou já excluída dá 404; id que não é UUID dá 400
     Dado um id de especialidade <situação>
     Quando o ADMIN faz <operação> /especialidades/{id}
-    Então a resposta é 404
+    Então a resposta é <status>
 
     Exemplos:
-      | situação                    | operação                                       |
-      | nunca existente (uuid novo) | PUT com {"nome": "Qualquer <token>"}           |
-      | nunca existente (uuid novo) | DELETE                                         |
-      | excluída pelo ADMIN         | PUT com {"nome": "Qualquer <token>"}           |
-      | excluída pelo ADMIN         | DELETE                                         |
+      | situação                    | operação                                       | status |
+      | nunca existente (uuid novo) | PUT com {"nome": "Qualquer <token>"}           | 404    |
+      | nunca existente (uuid novo) | DELETE                                         | 404    |
+      | excluída pelo ADMIN         | PUT com {"nome": "Qualquer <token>"}           | 404    |
+      | excluída pelo ADMIN         | DELETE                                         | 404    |
+      | "não-é-uuid"                | PUT com {"nome": "Qualquer <token>"}           | 400    |
+      | "não-é-uuid"                | DELETE                                         | 400    |
 
   @E2E-001-09
   Esquema do Cenário: Corpo inválido em especialidade dá 400
@@ -151,9 +153,12 @@ Funcionalidade: Cadastros de especialidades, médicos e pacientes
     Exemplos:
       | operação                    | corpo                                  |
       | POST /especialidades        | {}                                     |
+      | POST /especialidades        | {"nome": ""}                           |
+      | POST /especialidades        | {"nome": "   "}                        |
       | POST /especialidades        | {"nome": "X <token>", "extra": 1}      |
       | POST /especialidades        | {"nome": "X <token>"  (JSON malformado)|
       | PUT /especialidades/{id}    | {}                                     |
+      | PUT /especialidades/{id}    | {"nome": "   "}                        |
       | PUT /especialidades/{id}    | {"nome": "X <token>", "extra": 1}      |
 
   @E2E-001-10
@@ -207,6 +212,10 @@ Funcionalidade: Cadastros de especialidades, médicos e pacientes
       | crm            | "1234567/SP"                  |
       | crm            | "123456SP"                    |
       | crm            | "ABCDEF/SP"                   |
+      | crm            | "123456/XX" (UF inexistente)  |
+      | crm            | "123456/sp" (UF minúscula)    |
+      | nome           | "" (vazio)                    |
+      | nome           | "   " (só espaços)            |
       | crm            | (ausente)                     |
       | nome           | (ausente)                     |
       | especialidadeId| "não-é-uuid"                  |
@@ -256,19 +265,22 @@ Funcionalidade: Cadastros de especialidades, médicos e pacientes
     E não contém "Beto <token>"
 
   @E2E-001-18
-  Esquema do Cenário: Médico inexistente ou excluído dá 404
+  Esquema do Cenário: Médico inexistente ou excluído dá 404; id que não é UUID dá 400
     Dado um id de médico <situação>
     Quando o ADMIN faz <operação> /medicos/{id}
-    Então a resposta é 404
+    Então a resposta é <status>
 
     Exemplos:
-      | situação                    | operação                                                         |
-      | nunca existente (uuid novo) | GET                                                              |
-      | nunca existente (uuid novo) | PUT com nome e especialidadeId válidos                           |
-      | nunca existente (uuid novo) | DELETE                                                           |
-      | excluído pelo ADMIN         | GET                                                              |
-      | excluído pelo ADMIN         | PUT com nome e especialidadeId válidos                           |
-      | excluído pelo ADMIN         | DELETE                                                           |
+      | situação                    | operação                                    | status |
+      | nunca existente (uuid novo) | GET                                         | 404    |
+      | nunca existente (uuid novo) | PUT com nome e especialidadeId válidos      | 404    |
+      | nunca existente (uuid novo) | DELETE                                      | 404    |
+      | excluído pelo ADMIN         | GET                                         | 404    |
+      | excluído pelo ADMIN         | PUT com nome e especialidadeId válidos      | 404    |
+      | excluído pelo ADMIN         | DELETE                                      | 404    |
+      | "não-é-uuid"                | GET                                         | 400    |
+      | "não-é-uuid"                | PUT com nome e especialidadeId válidos      | 400    |
+      | "não-é-uuid"                | DELETE                                      | 400    |
 
   @E2E-001-19
   Cenário: Excluir médico o tira das leituras e libera CRM e keycloakUserId
@@ -337,6 +349,8 @@ Funcionalidade: Cadastros de especialidades, médicos e pacientes
       | telefone | "+55 11 99999-0000" (com máscara)  |
       | telefone | (ausente)                          |
       | nome     | (ausente)                          |
+      | nome     | "" (vazio)                         |
+      | nome     | "   " (só espaços)                 |
       | extra    | 1 (campo desconhecido)             |
 
   @E2E-001-24
@@ -414,28 +428,32 @@ Funcionalidade: Cadastros de especialidades, médicos e pacientes
     E GET /pacientes/me do paciente responde 404
 
   @E2E-001-31
-  Esquema do Cenário: Paciente inexistente ou excluído dá 404 para o ADMIN
+  Esquema do Cenário: Paciente inexistente ou excluído dá 404 para o ADMIN; id que não é UUID dá 400
     Dado um id de paciente <situação>
     Quando o ADMIN faz <operação> /pacientes/{id}
-    Então a resposta é 404
+    Então a resposta é <status>
 
     Exemplos:
-      | situação                    | operação                                |
-      | nunca existente (uuid novo) | GET                                     |
-      | nunca existente (uuid novo) | PUT com nome e telefone válidos         |
-      | nunca existente (uuid novo) | DELETE                                  |
-      | excluído pelo ADMIN         | PUT com nome e telefone válidos         |
-      | excluído pelo ADMIN         | DELETE                                  |
+      | situação                    | operação                                | status |
+      | nunca existente (uuid novo) | GET                                     | 404    |
+      | nunca existente (uuid novo) | PUT com nome e telefone válidos         | 404    |
+      | nunca existente (uuid novo) | DELETE                                  | 404    |
+      | excluído pelo ADMIN         | PUT com nome e telefone válidos         | 404    |
+      | excluído pelo ADMIN         | DELETE                                  | 404    |
+      | "não-é-uuid"                | GET                                     | 400    |
+      | "não-é-uuid"                | PUT com nome e telefone válidos         | 400    |
+      | "não-é-uuid"                | DELETE                                  | 400    |
 
   @E2E-001-32
-  Cenário: ADMIN lista pacientes paginados e ordenados por nome
+  Cenário: ADMIN lista pacientes paginados
     Dado 3 pacientes cadastrados pelo teste
     Quando o ADMIN faz GET /pacientes?page=0&size=2
     Então a resposta é 200
-    E "content" tem exatamente 2 itens ordenados por nome
-    E "page" é 0, "size" é 2, "totalElements" é no mínimo 3 e "totalPages" é no mínimo 2
+    E "content" tem exatamente 2 itens
+    E "page" é 0, "size" é 2, "totalElements" é no mínimo 3 e "totalPages" é o teto de "totalElements" dividido por 2
     Quando o ADMIN faz GET /pacientes?page=0&size=100
-    Então "content" está em ordem não decrescente de nome
+    Então "content" tem no máximo 100 itens e "size" é 100
+    # A ordem por nome da lista global não é verificada: depende da collation do banco e dos nomes de outros testes.
 
   @E2E-001-33
   Esquema do Cenário: Só o ADMIN lê pacientes de outros
@@ -452,4 +470,16 @@ Funcionalidade: Cadastros de especialidades, médicos e pacientes
       | um usuário MEDICO   | GET /pacientes              | 403    |
       | um usuário MEDICO   | GET /pacientes/{id do B}    | 403    |
       | ninguém (sem token) | GET /pacientes              | 401    |
+
+  @E2E-001-34
+  Esquema do Cenário: O papel é checado antes da existência do recurso
+    Quando <ator> faz <operação>, com um uuid que nunca existiu
+    Então a resposta é 403
+
+    Exemplos:
+      | ator              | operação                    |
+      | um PACIENTE       | PUT /especialidades/{id}    |
+      | um usuário MEDICO | DELETE /medicos/{id}        |
+      | um usuário MEDICO | GET /pacientes/{id}         |
+      | um PACIENTE       | DELETE /pacientes/{id}      |
 ```

@@ -82,6 +82,7 @@ Cada cenário é um teste e2e; o identificador é a tag `@E2E-NNN-NN`. Um Esquem
 Convenções:
 - "Médico novo": criado pelo ADMIN, com especialidade e CRM inéditos. "Paciente cadastrado": usuário PACIENTE novo, com cadastro de CPF e telefone inéditos.
 - "Horário livre": início futuro, no fuso America/Sao_Paulo, em :00 ou :30, exclusivo do teste (nenhum outro teste usa o mesmo médico ou paciente nesse horário). "Daqui a Nh" significa o primeiro horário livre depois de agora + N horas.
+- "Dia futuro exclusivo": dia sorteado por teste numa faixa ampla de anos distantes (por exemplo, de 2100 a 2999), para não colidir com outros testes nem com execuções anteriores, já que o ambiente nunca é resetado. Todas as datas dos cenários são calculadas a partir do relógio ou sorteadas assim; nenhuma é fixa.
 - "Processada": o teste repete GET /consultas/{id} até sair do 404 (Awaitility, limite de 30 s). Antes disso, nada é afirmado sobre o GET.
 
 ```gherkin
@@ -104,15 +105,16 @@ Funcionalidade: Agendar e consultar consultas
   @E2E-002-02
   Esquema do Cenário: O horário é avaliado no fuso America/Sao_Paulo, qualquer que seja o offset enviado
     Dado um paciente cadastrado e um médico novo
-    Quando o paciente faz POST /consultas com o início "<inicio>", que é um horário livre às 14:30 em São Paulo
+    Quando o paciente faz POST /consultas com o início de um dia futuro exclusivo às 14:30 em São Paulo, expresso com o offset <offset>
     Então a resposta é 202
     E depois de processada, a consulta tem "status" "AGENDADA"
+    E o "inicio" devolvido é o mesmo instante pedido
 
     Exemplos:
-      | inicio                      |
-      | 2027-03-10T14:30:00-03:00   |
-      | 2027-03-10T17:30:00Z        |
-      | 2027-03-11T03:15:00+09:45   |
+      | offset   | horário escrito no pedido                   |
+      | -03:00   | 14:30 do dia                                |
+      | Z        | 17:30 do dia (UTC)                          |
+      | +09:45   | 03:15 do dia seguinte (mesmo instante)      |
 
   @E2E-002-03
   Cenário: O mesmo médico atende horários consecutivos
@@ -183,6 +185,7 @@ Funcionalidade: Agendar e consultar consultas
       | {"medicoId": "<uuid>", "inicio": "amanhã às 10"}                         |
       | {"medicoId": "<uuid>", "inicio": "<horário livre>", "extra": 1}          |
       | {"medicoId": "<uuid>", "inicio": "<horário livre>"  (JSON malformado)    |
+      | {"medicoId": "<uuid>", "inicio": "<horário livre sem offset, ex.: 2100-03-10T14:30:00>"} |
       | (corpo vazio)                                                            |
 
   @E2E-002-09
@@ -221,6 +224,8 @@ Funcionalidade: Agendar e consultar consultas
       | ator                | id                      | status |
       | um paciente         | um uuid que nunca existiu | 404  |
       | o ADMIN             | um uuid que nunca existiu | 404  |
+      | um paciente         | "não-é-uuid"            | 400    |
+      | o ADMIN             | "não-é-uuid"            | 400    |
       | ninguém (sem token) | um uuid qualquer        | 401    |
 
   @E2E-002-12
@@ -255,8 +260,18 @@ Funcionalidade: Agendar e consultar consultas
   @E2E-002-15
   Cenário: Médico lista só a própria agenda
     Dado o médico M1 (com usuário MEDICO) e o médico M2 (com outro usuário MEDICO), cada um com uma consulta AGENDADA no mesmo dia futuro exclusivo
+    E um segundo paciente cuja consulta com M1 no mesmo horário ficou REJEITADA por MEDICO_OCUPADO
     Quando o usuário de M1 faz GET /consultas com de e ate cobrindo esse dia
-    Então "content" tem exatamente a consulta de M1
+    Então "content" tem exatamente a AGENDADA e a REJEITADA que citam M1, ordenadas por início
+    E nenhuma consulta de M2 aparece
+
+  @E2E-002-19
+  Cenário: Usuário MEDICO sem cadastro de médico recebe lista vazia
+    Dado um usuário MEDICO novo, sem cadastro de médico ativo
+    E consultas AGENDADA de outros médicos no dia futuro exclusivo
+    Quando ele faz GET /consultas com de e ate cobrindo esse dia
+    Então a resposta é 200
+    E "content" é vazio e "totalElements" é 0
 
   @E2E-002-16
   Cenário: ADMIN lista as consultas de todos
@@ -265,7 +280,7 @@ Funcionalidade: Agendar e consultar consultas
     Então "content" tem exatamente essas duas consultas, ordenadas por início
 
   @E2E-002-17
-  Esquema do Cenário: Parâmetros inválidos ou sem token na listagem
+  Esquema do Cenário: Parâmetros inválidos ou ausência de token na listagem
     Quando <ator> faz GET /consultas<query>
     Então a resposta é <status>
 
@@ -273,6 +288,12 @@ Funcionalidade: Agendar e consultar consultas
       | ator                | query         | status |
       | um paciente         | ?de=ontem     | 400    |
       | um paciente         | ?ate=ontem    | 400    |
+      | um paciente         | ?de=<t>&ate=<t - 1 dia> (de depois de ate), com <t> em UTC e o + do offset como %2B | 400 |
+      | um paciente         | ?de=<t>&ate=<t> (de igual a ate)  | 400    |
+      | um paciente         | ?size=0       | 400    |
+      | um paciente         | ?size=101     | 400    |
+      | um paciente         | ?page=-1      | 400    |
+      | um paciente         | ?size=abc     | 400    |
       | ninguém (sem token) |               | 401    |
 
   @E2E-002-18

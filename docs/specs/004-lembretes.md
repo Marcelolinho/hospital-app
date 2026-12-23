@@ -52,7 +52,7 @@ Convenções:
 - Termos da [002](002-agendar.md): "médico novo", "paciente cadastrado", "horário livre", "daqui a Nh", "processada". Aqui o paciente tem um telefone E.164 inédito, que identifica seus SMS no WireMock.
 - "Os SMS do paciente" são as requisições recebidas pelo WireMock em `POST /2010-04-01/Accounts/{sid}/Messages.json` cujo campo `To` é o telefone dele.
 - "Esperar N ciclos" é esperar N x `LEMBRETE_INTERVALO` (5 s no compose) depois da consulta processada.
-- Os cenários 05 e 06 precisam que o teste configure no WireMock uma resposta para o telefone do paciente (stub por `To`).
+- Os cenários 05 e 06 configuram no WireMock uma resposta para o telefone do paciente (stub por `To`). O teste remove o stub no fim, mesmo quando falha, para o serviço não continuar tentando depois dele.
 
 ```gherkin
 # language: pt
@@ -96,6 +96,7 @@ Funcionalidade: Lembrete por SMS antes da consulta
     Quando ele agenda uma consulta daqui a 3h e ela é processada
     Então em até 60 s o WireMock recebeu 3 chamadas de To = T (2 falhas e 1 sucesso)
     E depois de mais 3 ciclos continua com exatamente 3
+    E ao final o teste remove o stub de To = T
 
     Exemplos:
       | falha |
@@ -109,4 +110,5 @@ Funcionalidade: Lembrete por SMS antes da consulta
     E cada um com uma consulta AGENDADA daqui a 3h, com médicos novos
     Então em até 30 s o WireMock recebe exatamente 1 SMS de To = T2 com o Body da consulta dele
     E o WireMock continua recebendo tentativas de To = T1
+    E ao final o teste remove o stub de To = T1, o que encerra as tentativas do serviço
 ```

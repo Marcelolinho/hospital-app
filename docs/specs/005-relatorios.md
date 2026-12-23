@@ -39,7 +39,7 @@ Cada teste usa um período futuro único e só pede o relatório depois que suas
 Cada cenário é um teste e2e; o identificador é a tag `@E2E-NNN-NN`. Um Esquema do Cenário é um teste parametrizado, com um caso por linha de Exemplos.
 
 Convenções:
-- Termos da [002](002-agendar.md): "médico novo", "paciente cadastrado", "horário livre", "processada". Aqui os horários ficam sempre dentro do "período do teste": uma janela futura, exclusiva do teste, que nenhum outro teste usa. Por isso as contagens são exatas.
+- Termos da [002](002-agendar.md): "médico novo", "paciente cadastrado", "horário livre", "processada". Aqui os horários ficam sempre dentro do "período do teste": uma janela de poucos dias, sorteada por teste numa faixa ampla de anos distantes (por exemplo, de 2100 a 2999), para não colidir com outros testes nem com execuções anteriores, já que o ambiente nunca é resetado. Por isso as contagens são exatas.
 - O relatório só é pedido depois que todas as consultas do teste foram processadas e, no caso de cancelamento, depois do 200 do cancelamento. Cada teste pede cada relatório uma única vez por período, para não cair no cache de 60 s.
 - Consultas REJEITADA do teste usam um médico que nunca existiu, com início dentro do período.
 
@@ -108,20 +108,20 @@ Funcionalidade: Relatórios de consultas por período
 
   @E2E-005-08
   Esquema do Cenário: Período inválido dá 400
-    Quando o ADMIN faz GET /relatorios/<relatório>?<query>
+    Quando o ADMIN faz GET /relatorios/<relatório>?<query>, sendo <t0> um instante qualquer e <t1> um dia depois dele, ambos ISO-8601 com offset
     Então a resposta é 400
 
     Exemplos:
       | relatório            | query                                                                   |
-      | consultas-por-status | ate=2040-01-02T00:00:00-03:00 (sem de)                                  |
-      | consultas-por-status | de=2040-01-01T00:00:00-03:00 (sem ate)                                  |
-      | consultas-por-status | de=2040-01-02T00:00:00-03:00&ate=2040-01-01T00:00:00-03:00 (de depois de ate) |
-      | consultas-por-status | de=2040-01-01T00:00:00-03:00&ate=2040-01-01T00:00:00-03:00 (de igual a ate)    |
+      | consultas-por-status | ate=<t1> (sem de)                                  |
+      | consultas-por-status | de=<t0> (sem ate)                                  |
+      | consultas-por-status | de=<t1>&ate=<t0> (de depois de ate) |
+      | consultas-por-status | de=<t0>&ate=<t0> (de igual a ate)    |
       | consultas-por-status | de=ontem&ate=hoje                                                       |
-      | consultas-por-medico | ate=2040-01-02T00:00:00-03:00 (sem de)                                  |
-      | consultas-por-medico | de=2040-01-01T00:00:00-03:00 (sem ate)                                  |
-      | consultas-por-medico | de=2040-01-02T00:00:00-03:00&ate=2040-01-01T00:00:00-03:00 (de depois de ate) |
-      | consultas-por-medico | de=2040-01-01T00:00:00-03:00&ate=2040-01-01T00:00:00-03:00 (de igual a ate)    |
+      | consultas-por-medico | ate=<t1> (sem de)                                  |
+      | consultas-por-medico | de=<t0> (sem ate)                                  |
+      | consultas-por-medico | de=<t1>&ate=<t0> (de depois de ate) |
+      | consultas-por-medico | de=<t0>&ate=<t0> (de igual a ate)    |
       | consultas-por-medico | de=ontem&ate=hoje                                                       |
 
   @E2E-005-09
