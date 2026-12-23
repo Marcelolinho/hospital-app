@@ -17,6 +17,7 @@ Enviar um SMS pelo Twilio antes de cada consulta agendada.
 ## Limites aceitos
 - Num resultado incerto, o paciente pode receber dois SMS, nunca mais que isso. Também pode não receber nenhum, se as duas tentativas incertas não saíram. É preferível a repetir o envio a cada ciclo: com o Twilio lento, foram 9 SMS em 90 s para uma só consulta.
 - Um número inválido é tentado em todo ciclo até a consulta começar.
+- Um 5xx conta como falha certa. Se o Twilio aceitar o SMS e mesmo assim responder 5xx, o paciente recebe outro a cada ciclo.
 - Uma única réplica. Com mais de uma, o envio duplicaria; resolver antes da fatia 8.
 
 ## Contrato
@@ -39,9 +40,9 @@ Lembrete: consulta com Ana Souza (Cardiologia) em 10/03/2027 às 14:30.
 ```
 
 ### Tabela (schema `lembretes`)
-`lembrete(consulta_id PK, enviado_em null, twilio_sid null, incertas)`
+`lembrete(consulta_id PK, enviado_em null, twilio_sid null, incertas, tentativa_em null)`
 
-`enviado_em` null é tentativa em aberto. `incertas` conta os resultados incertos.
+`tentativa_em` preenchido é tentativa em aberto. `incertas` conta os resultados incertos.
 
 ## Notas para o e2e
 - O WireMock publica a API e a administração (`/__admin`) em `http://localhost:8089`. O stub padrão, de baixa prioridade, responde 201 com `{"sid": "SM..."}` a qualquer envio. Cada teste usa um telefone único para achar seus SMS.
