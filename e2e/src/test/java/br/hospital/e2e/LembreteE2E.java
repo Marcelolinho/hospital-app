@@ -145,4 +145,20 @@ class LembreteE2E {
             assertTrue(tentativas.size() >= 2, "O serviço deveria seguir tentando enviar para " + c1.telefone());
         }
     }
+
+    @Test
+    @Tag("E2E-004-07")
+    @DisplayName("E2E-004-07 Twilio lento que aceita o envio: o paciente recebe no máximo 2 SMS")
+    void twilioLentoNaoGeraSmsRepetido() {
+        String telefone = Dados.telefone();
+        try (Twilio.Stubs stubs = new Twilio.Stubs()) {
+            stubs.lento(telefone, 7_000); // mais que o timeout de leitura do serviço (5 s)
+            agendado(pacienteCom(telefone), 3);
+
+            Twilio.aguardarAoMenos(telefone, 1, Duration.ofSeconds(30));
+
+            // o código antigo repetia cerca de 1 SMS a cada 10 s: em 60 s passaria bem de 2
+            Twilio.manterNoMaximo(telefone, 2, Duration.ofSeconds(60));
+        }
+    }
 }

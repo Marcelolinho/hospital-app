@@ -84,6 +84,17 @@ final class Twilio {
         return enviados(telefone);
     }
 
+    /** Confere que o total de envios para o telefone não passa de {@code maximo} durante {@code duracao}. */
+    static void manterNoMaximo(String telefone, int maximo, Duration duracao) {
+        try {
+            await().during(duracao).atMost(duracao.plusSeconds(10)).pollInterval(Duration.ofMillis(500))
+                    .until(() -> enviados(telefone).size() <= maximo);
+        } catch (ConditionTimeoutException e) {
+            fail("O total de SMS com To=" + telefone + " deveria ficar em no máximo " + maximo + " por "
+                    + duracao.toSeconds() + " s, mas chegou a " + enviados(telefone).size());
+        }
+    }
+
     /** Confere que o total de envios para o telefone se mantém em {@code esperado} durante {@code ciclos} ciclos. */
     static void manterDuranteCiclos(String telefone, int esperado, int ciclos) {
         Duration janela = CICLO.multipliedBy(ciclos);
@@ -103,24 +114,35 @@ final class Twilio {
 
         /** Responde {@code status} a toda chamada com To igual ao telefone. */
         void sempre(String telefone, int status) {
-            criar(telefone, status, null, null, null);
+            criar(telefone, status, null, null, null, 0);
+        }
+
+        /** Aceita o envio (201), mas responde só depois de {@code atrasoMs}. */
+        void lento(String telefone, int atrasoMs) {
+            criar(telefone, 201, null, null, null, atrasoMs);
         }
 
         /** Responde {@code status} às duas primeiras chamadas e 201 às seguintes, por estado de cenário. */
         void duasFalhasEDepoisSucesso(String telefone, int status) {
             String cenario = "e2e-" + UUID.randomUUID();
-            criar(telefone, status, cenario, "Started", "falha-1");
-            criar(telefone, status, cenario, "falha-1", "falha-2");
-            criar(telefone, 201, cenario, "falha-2", null);
+            criar(telefone, status, cenario, "Started", "falha-1", 0);
+            criar(telefone, status, cenario, "falha-1", "falha-2", 0);
+            criar(telefone, 201, cenario, "falha-2", null, 0);
         }
 
-        private void criar(String telefone, int status, String cenario, String estado, String proximo) {
+        private void criar(String telefone, int status, String cenario, String estado, String proximo, int atrasoMs) {
             Map<String, Object> mapping = new LinkedHashMap<>();
             mapping.put("priority", 1);
             mapping.put("request", Map.of("method", "POST", "urlPath", CAMINHO, "bodyPatterns", List.of(filtroDoTo(telefone))));
-            mapping.put("response", Map.of("status", status, "headers", Map.of("Content-Type", "application/json"),
-                    "body", status == 201 ? "{\"sid\": \"SM" + UUID.randomUUID().toString().replace("-", "") + "\"}"
-                            : "{\"code\": " + status + "}"));
+            Map<String, Object> resposta = new LinkedHashMap<>();
+            resposta.put("status", status);
+            resposta.put("headers", Map.of("Content-Type", "application/json"));
+            resposta.put("body", status == 201 ? "{\"sid\": \"SM" + UUID.randomUUID().toString().replace("-", "") + "\"}"
+                    : "{\"code\": " + status + "}");
+            if (atrasoMs > 0) {
+                resposta.put("fixedDelayMilliseconds", atrasoMs);
+            }
+            mapping.put("response", resposta);
             if (cenario != null) {
                 mapping.put("scenarioName", cenario);
                 mapping.put("requiredScenarioState", estado);
