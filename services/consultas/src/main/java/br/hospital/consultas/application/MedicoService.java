@@ -1,12 +1,15 @@
 package br.hospital.consultas.application;
 
+import br.hospital.consultas.application.port.out.ConsultaRepositorio;
 import br.hospital.consultas.application.port.out.EspecialidadeRepositorio;
 import br.hospital.consultas.application.port.out.MedicoRepositorio;
+import br.hospital.consultas.domain.ConflitoException;
 import br.hospital.consultas.domain.Especialidade;
 import br.hospital.consultas.domain.Medico;
 import br.hospital.consultas.domain.NaoEncontradoException;
 import br.hospital.consultas.domain.ReferenciaInvalidaException;
 import br.hospital.consultas.domain.ValidacaoException;
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -18,10 +21,15 @@ public class MedicoService {
 
     private final MedicoRepositorio medicos;
     private final EspecialidadeRepositorio especialidades;
+    private final ConsultaRepositorio consultas;
+    private final Clock clock;
 
-    MedicoService(MedicoRepositorio medicos, EspecialidadeRepositorio especialidades) {
+    MedicoService(MedicoRepositorio medicos, EspecialidadeRepositorio especialidades, ConsultaRepositorio consultas,
+                  Clock clock) {
         this.medicos = medicos;
         this.especialidades = especialidades;
+        this.consultas = consultas;
+        this.clock = clock;
     }
 
     public Medico criar(String nome, String crm, UUID especialidadeId, UUID keycloakUserId) {
@@ -51,9 +59,12 @@ public class MedicoService {
     }
 
     public void excluir(UUID id) {
-        if (!medicos.desativar(id)) {
-            throw naoEncontrado();
+        // a trava na linha do médico faz um agendamento simultâneo esperar, e ver o médico inativo
+        medicos.buscarParaExcluir(id).orElseThrow(MedicoService::naoEncontrado);
+        if (consultas.existeAgendadaFuturaDoMedico(id, clock.instant())) {
+            throw new ConflitoException("médico com consulta agendada futura");
         }
+        medicos.desativar(id);
     }
 
     /** A trava na linha da especialidade impede que ela seja excluída entre a checagem e a gravação do médico. */

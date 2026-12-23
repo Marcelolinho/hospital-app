@@ -1,9 +1,11 @@
 package br.hospital.consultas.application;
 
+import br.hospital.consultas.application.port.out.ConsultaRepositorio;
 import br.hospital.consultas.application.port.out.PacienteRepositorio;
+import br.hospital.consultas.domain.ConflitoException;
 import br.hospital.consultas.domain.NaoEncontradoException;
 import br.hospital.consultas.domain.Paciente;
-import br.hospital.consultas.domain.ValidacaoException;
+import java.time.Clock;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +15,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class PacienteService {
 
     private final PacienteRepositorio pacientes;
+    private final ConsultaRepositorio consultas;
+    private final Clock clock;
 
-    PacienteService(PacienteRepositorio pacientes) {
+    PacienteService(PacienteRepositorio pacientes, ConsultaRepositorio consultas, Clock clock) {
         this.pacientes = pacientes;
+        this.consultas = consultas;
+        this.clock = clock;
     }
 
     public Paciente criar(String sub, String nome, String cpf, String telefone) {
@@ -43,16 +49,17 @@ public class PacienteService {
     }
 
     public void excluir(UUID id) {
-        if (!pacientes.desativar(id)) {
-            throw naoEncontrado();
+        // a trava na linha do paciente faz um agendamento simultâneo esperar, e ver o cadastro inativo
+        pacientes.buscarParaExcluir(id).orElseThrow(PacienteService::naoEncontrado);
+        if (consultas.existeAgendadaFuturaDoPaciente(id, clock.instant())) {
+            throw new ConflitoException("paciente com consulta agendada futura");
         }
+        pacientes.desativar(id);
     }
 
     @Transactional(readOnly = true)
     public Pagina<Paciente> listar(int page, int size) {
-        if (page < 0 || size < 1 || size > 100) {
-            throw new ValidacaoException("page deve ser >= 0 e size de 1 a 100");
-        }
+        Pagina.validar(page, size);
         return pacientes.listar(page, size);
     }
 

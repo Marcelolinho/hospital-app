@@ -20,5 +20,14 @@ public interface MedicoRepositorio {
 
     boolean desativar(UUID id);
 
+    /** Trava a linha contra escrita até o fim da transação: quem vai excluir o médico. */
+    Optional<Medico> buscarParaExcluir(UUID id);
+
+    /** Trava a linha contra exclusão. Devolve se o médico está ativo; vazio se nunca existiu. */
+    Optional<Boolean> ativoParaAgendar(UUID id);
+
+    /** Id do médico ativo cujo usuário no Keycloak é o sub. */
+    Optional<UUID> idPorKeycloakUser(String sub);
+
     boolean existeAtivoNaEspecialidade(UUID especialidadeId);
 }
