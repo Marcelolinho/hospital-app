@@ -25,7 +25,9 @@ Sem API pública, só health check.
 | `LEMBRETE_INTERVALO` | 60s | 5s |
 | `LEMBRETE_ANTECEDENCIA` | 24h | 24h |
 | `TWILIO_BASE_URL` | `https://api.twilio.com` | WireMock |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | obrigatórias | valores falsos |
+| `TWILIO_ACCOUNT_SID` | obrigatória | `AC00000000000000000000000000000000` |
+| `TWILIO_AUTH_TOKEN` | obrigatória | `token-falso` |
+| `TWILIO_FROM` | obrigatória | `+15005550006` |
 
 Chamada ao Twilio: `POST /2010-04-01/Accounts/{sid}/Messages.json`, Basic auth, formulário com `To`, `From` e `Body`. Sucesso é 201.
 
@@ -38,7 +40,7 @@ Lembrete: consulta com Ana Souza (Cardiologia) em 10/03/2027 às 14:30.
 `lembrete(consulta_id PK, enviado_em, twilio_sid)`
 
 ## Notas para o e2e
-- O WireMock publica porta em `127.0.0.1`. Cada teste usa um telefone único para achar seus SMS.
+- O WireMock publica a API e a administração (`/__admin`) em `http://localhost:8089`. O stub padrão, de baixa prioridade, responde 201 com `{"sid": "SM..."}` a qualquer envio. Cada teste usa um telefone único para achar seus SMS.
 - Consulta a mais de 24h: o teste espera alguns ciclos e confere que nada foi enviado.
 - Consulta cancelada não é testável por e2e de forma confiável. O paciente só cancela fora da janela, e o ADMIN pode cancelar dentro dela, mas o SMS pode sair antes do cancelamento. Fica no teste do serviço.
 
