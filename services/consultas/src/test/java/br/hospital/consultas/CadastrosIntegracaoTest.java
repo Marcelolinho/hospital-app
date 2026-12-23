@@ -20,23 +20,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** O que o e2e não enxerga: concorrência e ordenação entre páginas, contra um Postgres real. */
-@SpringBootTest(properties = {
-        "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost/realms/teste",
-        "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://localhost/certs"})
-@Testcontainers
-class CadastrosIntegracaoTest {
-
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17.12");
+class CadastrosIntegracaoTest extends IntegracaoBase {
 
     private static final int RODADAS = 30;
 

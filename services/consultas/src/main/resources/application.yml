@@ -5,6 +5,8 @@ spring:
   application:
     name: consultas
   datasource:
+    hikari:
+      connection-timeout: 5000 # banco fora do ar falha em 5 s, não nos 30 s padrão: a espera entre tentativas fica no handler
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
@@ -12,6 +14,29 @@ spring:
     default-property-inclusion: non_null
     deserialization:
       fail-on-unknown-properties: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    admin:
+      fail-fast: true
+    consumer:
+      group-id: consultas
+      max-poll-records: 50
+      properties:
+        max.poll.interval.ms: 300000 # tentativas sem fim não podem estourar isto: cada ciclo dura no máximo ~35 s
+      auto-offset-reset: earliest # com latest, comandos enviados antes da primeira subida se perderiam
+    producer:
+      acks: all
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 500ms
+      connect-timeout: 500ms
   flyway:
     schemas: consultas
     default-schema: consultas
@@ -24,7 +49,18 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWKS_URI}
 
 management:
+  health:
+    redis:
+      enabled: false # Redis fora do ar não deve derrubar o health: a API segue pelo banco
   endpoints:
     web:
       exposure:
         include: health
+
+app:
+  cache:
+    ttl: ${CACHE_TTL:10m}
+  consumer:
+    # espera entre tentativas quando o banco (ou outra infraestrutura) está fora do ar
+    espera-inicial: ${CONSUMER_ESPERA_INICIAL:1s}
+    espera-maxima: ${CONSUMER_ESPERA_MAXIMA:30s}

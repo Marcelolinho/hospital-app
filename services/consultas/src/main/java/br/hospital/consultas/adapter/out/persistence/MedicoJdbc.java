@@ -67,6 +67,23 @@ class MedicoJdbc implements MedicoRepositorio {
     }
 
     @Override
+    public Optional<Medico> buscarParaExcluir(UUID id) {
+        return jdbc.sql(SELECT + " and m.id = :id for update of m").param("id", id).query(this::mapear).optional();
+    }
+
+    @Override
+    public Optional<Boolean> ativoParaAgendar(UUID id) {
+        return jdbc.sql("select ativo from consultas.medico where id = :id for share").param("id", id)
+                .query(Boolean.class).optional();
+    }
+
+    @Override
+    public Optional<UUID> idPorKeycloakUser(String sub) {
+        return jdbc.sql("select id from consultas.medico where ativo and keycloak_user_id::text = :sub")
+                .param("sub", sub).query(UUID.class).optional();
+    }
+
+    @Override
     public boolean existeAtivoNaEspecialidade(UUID especialidadeId) {
         return jdbc.sql("select exists (select 1 from consultas.medico where especialidade_id = :esp and ativo)")
                 .param("esp", especialidadeId).query(Boolean.class).single();

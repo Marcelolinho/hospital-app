@@ -52,6 +52,16 @@ class PacienteJdbc implements PacienteRepositorio {
     }
 
     @Override
+    public Optional<Paciente> buscarParaExcluir(UUID id) {
+        return jdbc.sql(SELECT + " and id = :id for update").param("id", id).query(this::mapear).optional();
+    }
+
+    @Override
+    public Optional<Paciente> buscarParaAgendar(String sub) {
+        return jdbc.sql(SELECT + " and sub = :sub for share").param("sub", sub).query(this::mapear).optional();
+    }
+
+    @Override
     public boolean desativar(UUID id) {
         return jdbc.sql("update consultas.paciente set ativo = false where id = :id and ativo")
                 .param("id", id).update() > 0;

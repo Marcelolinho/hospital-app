@@ -17,6 +17,12 @@ public interface PacienteRepositorio {
     /** @return false se não há paciente ativo com o id */
     boolean atualizar(Paciente p);
 
+    /** Trava a linha contra escrita até o fim da transação: quem vai excluir o paciente. */
+    Optional<Paciente> buscarParaExcluir(UUID id);
+
+    /** Trava a linha contra exclusão: quem vai agendar para o sub. */
+    Optional<Paciente> buscarParaAgendar(String sub);
+
     boolean desativar(UUID id);
 
     /** Ordenados por nome, com o id como desempate. */

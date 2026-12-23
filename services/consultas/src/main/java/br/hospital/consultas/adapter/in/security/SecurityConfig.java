@@ -28,7 +28,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/me").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/especialidades/**", "/medicos/**")
+                        .requestMatchers(HttpMethod.GET, "/especialidades/**", "/medicos/**", "/consultas/**")
                                 .hasAnyRole("ADMIN", "MEDICO", "PACIENTE")
                         .requestMatchers("/especialidades/**", "/medicos/**").hasRole("ADMIN")
                         .requestMatchers("/pacientes/me/**").hasRole("PACIENTE")
