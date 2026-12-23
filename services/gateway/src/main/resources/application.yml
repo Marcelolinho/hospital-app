@@ -19,7 +19,7 @@ spring:
             - id: consultas
               uri: ${CONSULTAS_URL}
               predicates:
-                - Path=/me
+                - Path=/me,/especialidades/**,/medicos/**,/pacientes/**
 
 management:
   endpoints:
