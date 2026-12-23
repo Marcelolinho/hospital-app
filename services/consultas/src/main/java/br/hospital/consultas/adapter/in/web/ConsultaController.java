@@ -20,6 +20,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,6 +48,11 @@ class ConsultaController {
     @GetMapping("/{id}")
     Resposta buscar(@PathVariable UUID id, Authentication auth) {
         return Resposta.de(service.buscar(id, ator(auth)));
+    }
+
+    @PostMapping("/{id}/cancelar")
+    Resposta cancelar(@PathVariable UUID id, Authentication auth) {
+        return Resposta.de(service.cancelar(id, ator(auth)));
     }
 
     @GetMapping

@@ -1,4 +1,4 @@
-package br.hospital.consultas.adapter.in.messaging;
+package br.hospital.consultas.adapter;
 
 import java.sql.SQLException;
 import java.sql.SQLRecoverableException;
@@ -9,13 +9,13 @@ import org.springframework.dao.TransientDataAccessException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
 
-/** Falha da infraestrutura que passa sozinha, ao contrário de um defeito da mensagem. */
-final class Transitorio {
+/** Falha da infraestrutura que passa sozinha (banco fora do ar, timeout, deadlock), ao contrário de um defeito da mensagem ou do código. */
+public final class Transitorio {
 
     private Transitorio() {
     }
 
-    static boolean e(Throwable erro) {
+    public static boolean e(Throwable erro) {
         for (Throwable t = erro; t != null; t = t.getCause() == t ? null : t.getCause()) {
             if (t instanceof TransientDataAccessException || t instanceof RecoverableDataAccessException
                     || t instanceof DataAccessResourceFailureException || t instanceof CannotCreateTransactionException
@@ -34,7 +34,7 @@ final class Transitorio {
                 || estado.startsWith("57"));
     }
 
-    static Throwable raiz(Throwable erro) {
+    public static Throwable raiz(Throwable erro) {
         Throwable t = erro;
         while (t.getCause() != null && t.getCause() != t) {
             t = t.getCause();

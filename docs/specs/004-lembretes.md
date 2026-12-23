@@ -40,7 +40,7 @@ Lembrete: consulta com Ana Souza (Cardiologia) em 10/03/2027 às 14:30.
 ## Notas para o e2e
 - O WireMock publica porta em `127.0.0.1`. Cada teste usa um telefone único para achar seus SMS.
 - Consulta a mais de 24h: o teste espera alguns ciclos e confere que nada foi enviado.
-- Consulta cancelada não é testável por e2e: só se cancela com 24h ou mais, fora da janela. Fica no teste do serviço.
+- Consulta cancelada não é testável por e2e de forma confiável. O paciente só cancela fora da janela, e o ADMIN pode cancelar dentro dela, mas o SMS pode sair antes do cancelamento. Fica no teste do serviço.
 
 ## Testes no serviço
 Consulta cancelada, limites da janela e falha isolada dentro do ciclo.

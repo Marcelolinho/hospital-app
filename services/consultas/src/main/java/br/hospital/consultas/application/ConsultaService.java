@@ -8,6 +8,7 @@ import br.hospital.consultas.domain.Horario;
 import br.hospital.consultas.domain.Motivo;
 import br.hospital.consultas.domain.NaoEncontradoException;
 import br.hospital.consultas.domain.Paciente;
+import br.hospital.consultas.domain.Papel;
 import br.hospital.consultas.domain.ValidacaoException;
 import java.time.Clock;
 import java.time.Instant;
@@ -58,7 +59,7 @@ public class ConsultaService {
                 motivo = Motivo.MEDICO_INATIVO;
             }
         }
-        if (motivo == null) {
+        for (int tentativa = 0; motivo == null; tentativa++) {
             var agendada = Consulta.agendada(c.id(), c.medicoId(), pacienteId, c.pacienteSub(), c.inicio(), agora);
             if (consultas.inserir(agendada)) {
                 eventos.publishEvent(new ConsultaProcessada(agendada, agora));
@@ -67,12 +68,35 @@ public class ConsultaService {
             if (consultas.existe(c.id())) {
                 return; // o mesmo comando chegou duas vezes ao mesmo tempo
             }
-            motivo = consultas.medicoOcupado(c.medicoId(), c.inicio()) ? Motivo.MEDICO_OCUPADO : Motivo.PACIENTE_OCUPADO;
+            // o insert conflitou; confere quem de fato ocupa o horário. Se nenhum ocupa mais (a consulta que ocupava
+            // foi cancelada entre o insert e esta checagem), o horário está livre: tenta de novo, com limite.
+            if (consultas.medicoOcupado(c.medicoId(), c.inicio())) {
+                motivo = Motivo.MEDICO_OCUPADO;
+            } else if (consultas.pacienteOcupado(pacienteId, c.inicio())) {
+                motivo = Motivo.PACIENTE_OCUPADO;
+            } else if (tentativa >= 2) {
+                throw new IllegalStateException("conflito de horário que não se confirma"); // vai para as tentativas do consumidor
+            }
         }
         var rejeitada = consulta.rejeitada(motivo);
         if (consultas.inserir(rejeitada)) {
             eventos.publishEvent(new ConsultaProcessada(rejeitada, agora));
         }
+    }
+
+    /**
+     * Cancela pelo estado gravado (a linha fica travada): de dois cancelamentos simultâneos, o segundo vê CANCELADA e
+     * recebe 409. Fora do escopo do ator é 404, como na leitura. A chave do Redis e o evento saem depois do commit.
+     */
+    public Consulta cancelar(UUID id, Ator ator) {
+        boolean admin = ator.papel() == Papel.ADMIN;
+        var consulta = consultas.buscarParaCancelar(id).filter(c -> admin || ator.sub().equals(c.pacienteSub()))
+                .orElseThrow(() -> new NaoEncontradoException("consulta não encontrada"));
+        Instant agora = clock.instant();
+        var cancelada = consulta.cancelar(admin, agora);
+        consultas.gravarCancelada(cancelada);
+        eventos.publishEvent(new ConsultaProcessada(cancelada, agora));
+        return cancelada;
     }
 
     /** Consulta fora do escopo do ator é 404, igual a inexistente. A permissão vale mesmo para o que veio do cache. */

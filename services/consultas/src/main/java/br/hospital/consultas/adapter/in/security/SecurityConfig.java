@@ -30,6 +30,7 @@ class SecurityConfig {
                         .requestMatchers("/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/especialidades/**", "/medicos/**", "/consultas/**")
                                 .hasAnyRole("ADMIN", "MEDICO", "PACIENTE")
+                        .requestMatchers(HttpMethod.POST, "/consultas/*/cancelar").hasAnyRole("ADMIN", "PACIENTE")
                         .requestMatchers("/especialidades/**", "/medicos/**").hasRole("ADMIN")
                         .requestMatchers("/pacientes/me/**").hasRole("PACIENTE")
                         .requestMatchers("/pacientes/**").hasRole("ADMIN")

@@ -17,6 +17,13 @@ public interface ConsultaRepositorio {
      */
     boolean inserir(Consulta c);
 
+    boolean pacienteOcupado(UUID pacienteId, Instant inicio);
+
+    /** Lê do banco, nunca do cache, e trava a linha até o fim da transação: quem vai cancelar decide sobre o estado gravado. */
+    Optional<Consulta> buscarParaCancelar(UUID id);
+
+    void gravarCancelada(Consulta c);
+
     boolean medicoOcupado(UUID medicoId, Instant inicio);
 
     Optional<Consulta> buscar(UUID id);
