@@ -1,0 +1,26 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: consultas
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  flyway:
+    schemas: consultas
+    default-schema: consultas
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # issuer (o que o token declara) e JWKS (como o serviço alcança o Keycloak) diferem: spec 000
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

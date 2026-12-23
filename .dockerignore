@@ -1,0 +1,7 @@
+.git
+e2e
+docs
+infra
+**/target
+**/.idea
+**/*.iml
