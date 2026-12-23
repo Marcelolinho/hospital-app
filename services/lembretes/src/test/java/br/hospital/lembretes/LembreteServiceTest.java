@@ -50,7 +50,7 @@ class LembreteServiceTest {
         var ds = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         dono = JdbcClient.create(ds);
         try (Connection c = ds.getConnection(); Statement s = c.createStatement()) {
-            s.execute(Files.readString(Path.of("../../infra/postgres/init/01-lembretes.sql")));
+            s.execute(Files.readString(Path.of("../../infra/postgres/init/01-usuarios.sql")));
             s.execute("alter role lembretes password 'lembretes'");
             for (String m : new String[] {"V1__cadastros.sql", "V2__consulta.sql"}) {
                 s.execute(Files.readString(Path.of("../consultas/src/main/resources/db/migration/" + m)));

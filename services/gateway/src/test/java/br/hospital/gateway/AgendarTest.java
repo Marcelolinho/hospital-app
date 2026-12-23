@@ -20,7 +20,8 @@ import org.springframework.test.web.reactive.server.WebTestClient;
         "spring.kafka.bootstrap-servers=localhost:1",
         "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost/realms/teste",
         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://localhost/certs",
-        "CONSULTAS_URL=http://localhost:1"})
+        "CONSULTAS_URL=http://localhost:1",
+        "RELATORIOS_URL=http://localhost:1"})
 class AgendarTest {
 
     @Autowired ApplicationContext contexto;
@@ -55,6 +56,9 @@ class AgendarTest {
     void formaInvalidaDa400SemTocarNoKafka() {
         for (String ruim : new String[] {"", "{", "{\"medicoId\":\"x\",\"inicio\":\"2100-03-10T14:30:00-03:00\"}",
                 "{\"medicoId\":\"" + UUID.randomUUID() + "\",\"inicio\":\"2100-03-10T14:30:00\"}",
+                "{\"medicoId\":\"" + UUID.randomUUID() + "\",\"inicio\":\"+999999999-01-01T10:00:00Z\"}",
+                "{\"medicoId\":\"" + UUID.randomUUID() + "\",\"inicio\":\"+10000-01-01T10:00:00Z\"}",
+                "{\"medicoId\":\"" + UUID.randomUUID() + "\",\"inicio\":\"-0001-01-01T10:00:00Z\"}",
                 "{\"medicoId\":\"" + UUID.randomUUID() + "\",\"inicio\":\"2100-03-10T14:30:00-03:00\",\"extra\":1}"}) {
             post("PACIENTE").bodyValue(ruim).exchange().expectStatus().isBadRequest()
                     .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);

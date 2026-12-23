@@ -34,7 +34,11 @@ class ComandoListener {
             if (m.id() == null || m.medicoId() == null || m.pacienteSub() == null || m.pacienteSub().isBlank()) {
                 throw new ComandoIlegivelException();
             }
-            return new ComandoAgendar(m.id(), m.medicoId(), m.pacienteSub(), OffsetDateTime.parse(m.inicio()).toInstant());
+            var inicio = OffsetDateTime.parse(m.inicio());
+            if (inicio.getYear() < 1 || inicio.getYear() > 9999) { // o Postgres não guarda; o gateway já recusa, isto é defesa
+                throw new ComandoIlegivelException();
+            }
+            return new ComandoAgendar(m.id(), m.medicoId(), m.pacienteSub(), inicio.toInstant());
         } catch (RuntimeException e) {
             // sem a causa: ela repetiria o conteúdo da mensagem no log
             throw new ComandoIlegivelException();

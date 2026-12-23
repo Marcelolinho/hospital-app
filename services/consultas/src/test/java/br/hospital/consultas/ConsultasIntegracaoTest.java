@@ -537,4 +537,55 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
         assertFalse(redis.hasKey("consulta:" + c.id()));
         assertEquals("CANCELADA", consultas.buscar(c.id(), dono).status().name());
     }
+
+    @Autowired javax.sql.DataSource dataSource;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    @Test
+    void limitesDoDriverVemDoApplicationYml() throws Exception {
+        var hikari = dataSource.unwrap(com.zaxxer.hikari.HikariDataSource.class);
+        assertEquals("8", String.valueOf(hikari.getDataSourceProperties().get("socketTimeout")));
+        assertEquals("5", String.valueOf(hikari.getDataSourceProperties().get("connectTimeout")));
+        assertEquals(5, jdbcTemplate.getQueryTimeout());
+    }
+
+    @Test
+    void bancoPenduradoNaoPrendeALeituraParaSempre() {
+        var paciente = novoPaciente();
+        var c = new ComandoAgendar(UUID.randomUUID(), novoMedico().id(), paciente.sub(), slot());
+        consultas.processar(c);
+        redis.delete("consulta:" + c.id()); // a leitura tem de ir ao banco
+        var docker = POSTGRES.getDockerClient();
+
+        docker.pauseContainerCmd(POSTGRES.getContainerId()).exec(); // conexões abertas, sem resposta
+        try {
+            var e = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(25), () ->
+                    assertThrows(RuntimeException.class, () -> consultas.buscar(c.id(), ADMIN)));
+            assertTrue(br.hospital.consultas.adapter.Transitorio.e(e), e.toString());
+        } finally {
+            docker.unpauseContainerCmd(POSTGRES.getContainerId()).exec();
+        }
+        assertEquals(c.id(), consultas.buscar(c.id(), ADMIN).id());
+    }
+
+    @Test
+    void comandoComOBancoPenduradoPorMaisQueOLimiteTerminaAgendadaDepoisDaVolta() throws Exception {
+        var paciente = novoPaciente();
+        var c = new ComandoAgendar(UUID.randomUUID(), novoMedico().id(), paciente.sub(), slot());
+        var docker = POSTGRES.getDockerClient();
+
+        docker.pauseContainerCmd(POSTGRES.getContainerId()).exec();
+        try {
+            enviar(c);
+            Thread.sleep(14_000); // mais que o socketTimeout de 8 s: o processamento falha e é repetido, não fica preso
+        } finally {
+            docker.unpauseContainerCmd(POSTGRES.getContainerId()).exec();
+        }
+
+        Awaitility.await().atMost(Duration.ofSeconds(60)).until(() -> jdbc
+                .sql("select count(*) from consultas.consulta where id = :id").param("id", c.id()).query(Long.class).single() == 1);
+        assertEquals("AGENDADA", linha(c.id()).get("status"));
+        assertEquals(1, jdbc.sql("select count(*) from consultas.consulta where id = :id").param("id", c.id()).query(Long.class).single());
+        assertFalse(noDlt(c.id().toString(), Duration.ofSeconds(5)), "o comando não podia ir ao DLT");
+    }
 }

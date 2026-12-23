@@ -24,7 +24,8 @@ Fatias: 0 esqueleto, 1 cadastros, 2 agendar, 3 cancelar, 4 lembretes, 5 relatór
 - Uma instância Postgres. O schema `consultas` pertence ao MS Consultas, único que escreve nele.
 - MS Relatórios e MS Lembretes usam usuários de banco próprios, só com `SELECT` em `consultas`.
 - MS Lembretes escreve no schema `lembretes`. MS Relatórios não persiste nada, então não tem schema.
-- Migrations com Flyway, em cada serviço que tem schema.
+- Migrations com Flyway, em cada serviço que tem schema. O Flyway usa conexão própria, sem os limites de tempo do serviço.
+- Todo serviço limita o tempo de espera pelo banco no `application.yml`. Banco parado ou pendurado dá 503 em até cerca de 10 s.
 - Exclusão é sempre lógica (`ativo=false`). Unicidade vale só entre ativos.
 
 ## Segurança
@@ -48,7 +49,7 @@ Fatias: 0 esqueleto, 1 cadastros, 2 agendar, 3 cancelar, 4 lembretes, 5 relatór
 - O papel é checado antes de buscar o recurso: 403 por papel vem antes de 404.
 - 400 para JSON malformado, campo ausente, formato inválido, texto vazio ou só com espaços, ou campo desconhecido.
 - 400 para id de URL ou parâmetro que não seja UUID válido.
-- Datas em ISO-8601 com offset obrigatório (sem ele, 400), `timestamptz` no banco. Em query string, o `+` do offset vai como `%2B`.
+- Datas em ISO-8601 com offset obrigatório (sem ele, 400), `timestamptz` no banco. Em query string, o `+` do offset vai como `%2B`. Anos de 0001 a 9999; fora disso, 400.
 - Períodos: `de` inclusivo, `ate` exclusivo. Com os dois presentes, `de` deve ser anterior a `ate`; senão, 400.
 - Paginação: `page` a partir de 0, `size` padrão 20, de 1 a 100. Fora dos limites, 400. Resposta: `content`, `page`, `size`, `totalElements`, `totalPages`.
 
