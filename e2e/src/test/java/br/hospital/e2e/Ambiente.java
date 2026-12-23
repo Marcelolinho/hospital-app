@@ -5,6 +5,7 @@ final class Ambiente {
 
     static final String GATEWAY_URL = env("GATEWAY_URL", "http://localhost:8080");
     static final String KEYCLOAK_URL = env("KEYCLOAK_URL", "http://localhost:8081");
+    static final String WIREMOCK_URL = env("WIREMOCK_URL", "http://localhost:8089");
     static final String REALM = "hospital";
 
     private Ambiente() {
