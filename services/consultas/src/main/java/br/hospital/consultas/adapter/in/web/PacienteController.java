@@ -5,6 +5,7 @@ import br.hospital.consultas.application.PacienteService;
 import br.hospital.consultas.domain.Paciente;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -55,13 +56,13 @@ class PacienteController {
 
     @PutMapping("/me")
     Resposta editarMeu(@AuthenticationPrincipal Jwt jwt, @RequestBody Edicao e) {
-        return Resposta.de(service.atualizar(service.buscarPorSub(jwt.getSubject()).id(), e.nome(), e.telefone()));
+        return Resposta.de(service.atualizar(service.buscarPorSub(jwt.getSubject()).id(), e.nome(), e.telefone(), Atores.paciente(jwt)));
     }
 
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void excluirMeu(@AuthenticationPrincipal Jwt jwt) {
-        service.excluir(service.buscarPorSub(jwt.getSubject()).id());
+        service.excluir(service.buscarPorSub(jwt.getSubject()).id(), Atores.paciente(jwt));
     }
 
     @GetMapping
@@ -77,13 +78,13 @@ class PacienteController {
     }
 
     @PutMapping("/{id}")
-    Resposta atualizar(@PathVariable UUID id, @RequestBody Edicao e) {
-        return Resposta.de(service.atualizar(id, e.nome(), e.telefone()));
+    Resposta atualizar(@PathVariable UUID id, @RequestBody Edicao e, Authentication auth) {
+        return Resposta.de(service.atualizar(id, e.nome(), e.telefone(), Atores.de(auth)));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void excluir(@PathVariable UUID id) {
-        service.excluir(id);
+    void excluir(@PathVariable UUID id, Authentication auth) {
+        service.excluir(id, Atores.de(auth));
     }
 }

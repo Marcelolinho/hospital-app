@@ -8,6 +8,7 @@ Guardar no Cassandra os logs dos quatro serviços e a auditoria do MS Consultas,
 ### Nunca atrapalhar o serviço
 - Cassandra parado, pendurado ou lento não muda resposta, latência percebida, health nem subida de nenhum serviço. Os serviços também sobem sem ele.
 - A gravação sai de uma fila limitada em memória, com thread própria. Quem registra o log nunca espera. Fila cheia descarta o registro.
+- Gravação que falha é tentada de novo, sem duplicar a linha. Registro na fila há mais de 2 min (logs) ou 24 h (auditoria) é descartado.
 - O descarte é contado e avisado no console, sem uma linha por registro perdido.
 - Quando o Cassandra volta, a gravação volta sozinha, sem reiniciar o serviço. O que foi descartado não é recuperado: logs e auditoria podem ter lacunas desse período. O que ainda estava na fila pode ser gravado depois.
 - A auditoria tem fila própria: uma enxurrada de logs não descarta auditoria.

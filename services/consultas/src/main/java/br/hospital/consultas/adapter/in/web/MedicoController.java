@@ -6,6 +6,7 @@ import br.hospital.consultas.domain.Medico;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,8 +47,8 @@ class MedicoController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    Resposta criar(@RequestBody Criacao c) {
-        return Resposta.completa(service.criar(c.nome(), c.crm(), c.especialidadeId(), c.keycloakUserId()));
+    Resposta criar(@RequestBody Criacao c, Authentication auth) {
+        return Resposta.completa(service.criar(c.nome(), c.crm(), c.especialidadeId(), c.keycloakUserId(), Atores.de(auth)));
     }
 
     @GetMapping
@@ -61,13 +62,13 @@ class MedicoController {
     }
 
     @PutMapping("/{id}")
-    Resposta atualizar(@PathVariable UUID id, @RequestBody Edicao e) {
-        return Resposta.completa(service.atualizar(id, e.nome(), e.especialidadeId()));
+    Resposta atualizar(@PathVariable UUID id, @RequestBody Edicao e, Authentication auth) {
+        return Resposta.completa(service.atualizar(id, e.nome(), e.especialidadeId(), Atores.de(auth)));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void excluir(@PathVariable UUID id) {
-        service.excluir(id);
+    void excluir(@PathVariable UUID id, Authentication auth) {
+        service.excluir(id, Atores.de(auth));
     }
 }

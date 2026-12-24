@@ -5,6 +5,7 @@ import br.hospital.consultas.domain.Especialidade;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,8 +31,8 @@ class EspecialidadeController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    Especialidade criar(@RequestBody Corpo corpo) {
-        return service.criar(corpo.nome());
+    Especialidade criar(@RequestBody Corpo corpo, Authentication auth) {
+        return service.criar(corpo.nome(), Atores.de(auth));
     }
 
     @GetMapping
@@ -40,13 +41,13 @@ class EspecialidadeController {
     }
 
     @PutMapping("/{id}")
-    Especialidade renomear(@PathVariable UUID id, @RequestBody Corpo corpo) {
-        return service.renomear(id, corpo.nome());
+    Especialidade renomear(@PathVariable UUID id, @RequestBody Corpo corpo, Authentication auth) {
+        return service.renomear(id, corpo.nome(), Atores.de(auth));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void excluir(@PathVariable UUID id) {
-        service.excluir(id);
+    void excluir(@PathVariable UUID id, Authentication auth) {
+        service.excluir(id, Atores.de(auth));
     }
 }

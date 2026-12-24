@@ -23,19 +23,22 @@ public class MedicoService {
     private final EspecialidadeRepositorio especialidades;
     private final ConsultaRepositorio consultas;
     private final Clock clock;
+    private final Auditor auditor;
 
     MedicoService(MedicoRepositorio medicos, EspecialidadeRepositorio especialidades, ConsultaRepositorio consultas,
-                  Clock clock) {
+                  Clock clock, Auditor auditor) {
+        this.auditor = auditor;
         this.medicos = medicos;
         this.especialidades = especialidades;
         this.consultas = consultas;
         this.clock = clock;
     }
 
-    public Medico criar(String nome, String crm, UUID especialidadeId, UUID keycloakUserId) {
+    public Medico criar(String nome, String crm, UUID especialidadeId, UUID keycloakUserId, Ator ator) {
         Medico.validar(nome, crm, keycloakUserId);
         var m = new Medico(UUID.randomUUID(), nome, crm, vincular(especialidadeId), keycloakUserId);
         medicos.inserir(m);
+        auditor.registrar(ator, Acao.MEDICO_CRIADO, m.id());
         return m;
     }
 
@@ -49,22 +52,24 @@ public class MedicoService {
         return medicos.listar(especialidadeId);
     }
 
-    public Medico atualizar(UUID id, String nome, UUID especialidadeId) {
+    public Medico atualizar(UUID id, String nome, UUID especialidadeId, Ator ator) {
         var atual = medicos.buscar(id).orElseThrow(MedicoService::naoEncontrado);
         var m = atual.comNomeEEspecialidade(nome, vincular(especialidadeId));
         if (!medicos.atualizar(m)) {
             throw naoEncontrado();
         }
+        auditor.registrar(ator, Acao.MEDICO_EDITADO, id);
         return m;
     }
 
-    public void excluir(UUID id) {
+    public void excluir(UUID id, Ator ator) {
         // a trava na linha do médico faz um agendamento simultâneo esperar, e ver o médico inativo
         medicos.buscarParaExcluir(id).orElseThrow(MedicoService::naoEncontrado);
         if (consultas.existeAgendadaFuturaDoMedico(id, clock.instant())) {
             throw new ConflitoException("médico com consulta agendada futura");
         }
         medicos.desativar(id);
+        auditor.registrar(ator, Acao.MEDICO_EXCLUIDO, id);
     }
 
     /** A trava na linha da especialidade impede que ela seja excluída entre a checagem e a gravação do médico. */

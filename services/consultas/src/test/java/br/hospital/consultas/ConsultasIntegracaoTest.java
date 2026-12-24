@@ -59,9 +59,9 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
     private final ExecutorService pool = Executors.newFixedThreadPool(2);
 
     private Medico novoMedico() {
-        var e = especialidades.criar("Esp " + UUID.randomUUID());
+        var e = especialidades.criar("Esp " + UUID.randomUUID(), ADMIN);
         return medicos.criar("Dr " + UUID.randomUUID(), "%06d/SP".formatted(ThreadLocalRandom.current().nextInt(1_000_000)),
-                e.id(), UUID.randomUUID());
+                e.id(), UUID.randomUUID(), ADMIN);
     }
 
     private Paciente novoPaciente() {
@@ -180,7 +180,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
             var paciente = novoPaciente();
             var c = new ComandoAgendar(UUID.randomUUID(), medico.id(), paciente.sub(), slot());
 
-            var r = emParalelo(() -> { consultas.processar(c); return 1; }, () -> { medicos.excluir(medico.id()); return 1; });
+            var r = emParalelo(() -> { consultas.processar(c); return 1; }, () -> { medicos.excluir(medico.id(), ADMIN); return 1; });
 
             for (Object o : r) {
                 assertTrue(!(o instanceof Exception) || o instanceof ConflitoException, "rodada " + n + ": " + o);
@@ -205,7 +205,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
             var paciente = novoPaciente();
             var c = new ComandoAgendar(UUID.randomUUID(), medico.id(), paciente.sub(), slot());
 
-            var r = emParalelo(() -> { consultas.processar(c); return 1; }, () -> { pacientes.excluir(paciente.id()); return 1; });
+            var r = emParalelo(() -> { consultas.processar(c); return 1; }, () -> { pacientes.excluir(paciente.id(), ADMIN); return 1; });
 
             for (Object o : r) {
                 assertTrue(!(o instanceof Exception) || o instanceof ConflitoException, "rodada " + n + ": " + o);
@@ -290,7 +290,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
 
     @Test
     void listasDeMedicosSaoRemovidasPorEscritaEmMedicoOuEspecialidade() {
-        Especialidade e = especialidades.criar("Esp " + UUID.randomUUID());
+        Especialidade e = especialidades.criar("Esp " + UUID.randomUUID(), ADMIN);
         String chave = "medicos:" + e.id();
         redis.delete("inv:medicos"); // marcador de evicts de outros testes (dura 10 s)
 
@@ -298,20 +298,20 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
         assertTrue(redis.hasKey(chave));
 
         var m = medicos.criar("Dr " + UUID.randomUUID(), "%06d/RJ".formatted(ThreadLocalRandom.current().nextInt(1_000_000)),
-                e.id(), UUID.randomUUID());
+                e.id(), UUID.randomUUID(), ADMIN);
         assertFalse(redis.hasKey(chave), "criar médico deveria remover as listas");
         assertEquals(1, medicos.listar(e.id()).size());
 
         String novo = "Esp renomeada " + UUID.randomUUID();
-        especialidades.renomear(e.id(), novo);
+        especialidades.renomear(e.id(), novo, ADMIN);
         assertFalse(redis.hasKey(chave), "renomear a especialidade deveria remover as listas");
         assertEquals(novo, medicos.listar(e.id()).get(0).especialidade().nome());
 
-        medicos.atualizar(m.id(), "Dr Novo", e.id());
+        medicos.atualizar(m.id(), "Dr Novo", e.id(), ADMIN);
         assertFalse(redis.hasKey(chave));
         assertEquals("Dr Novo", medicos.listar(e.id()).get(0).nome());
 
-        medicos.excluir(m.id());
+        medicos.excluir(m.id(), ADMIN);
         assertFalse(redis.hasKey(chave));
         assertTrue(medicos.listar(e.id()).isEmpty());
     }
@@ -321,7 +321,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
         var paciente = novoPaciente();
         var c = new ComandoAgendar(UUID.randomUUID(), novoMedico().id(), paciente.sub(), slot());
         consultas.processar(c);
-        var esp = especialidades.criar("Esp " + UUID.randomUUID());
+        var esp = especialidades.criar("Esp " + UUID.randomUUID(), ADMIN);
 
         var docker = REDIS.getDockerClient();
         docker.pauseContainerCmd(REDIS.getContainerId()).exec(); // a conexão fica pendurada: pior que recusada
@@ -329,7 +329,7 @@ class ConsultasIntegracaoTest extends IntegracaoBase {
             assertEquals(c.id(), consultas.buscar(c.id(), new Ator(paciente.sub(), Papel.PACIENTE)).id());
             assertTrue(medicos.listar(esp.id()).isEmpty());
             medicos.criar("Dr " + UUID.randomUUID(), "%06d/MG".formatted(ThreadLocalRandom.current().nextInt(1_000_000)),
-                    esp.id(), UUID.randomUUID()); // escrita com evict falhando também segue
+                    esp.id(), UUID.randomUUID(), ADMIN); // escrita com evict falhando também segue
             assertEquals(1, medicos.listar(esp.id()).size());
         } finally {
             docker.unpauseContainerCmd(REDIS.getContainerId()).exec();

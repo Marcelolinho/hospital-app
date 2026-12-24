@@ -16,15 +16,18 @@ public class EspecialidadeService {
 
     private final EspecialidadeRepositorio especialidades;
     private final MedicoRepositorio medicos;
+    private final Auditor auditor;
 
-    EspecialidadeService(EspecialidadeRepositorio especialidades, MedicoRepositorio medicos) {
+    EspecialidadeService(EspecialidadeRepositorio especialidades, MedicoRepositorio medicos, Auditor auditor) {
         this.especialidades = especialidades;
         this.medicos = medicos;
+        this.auditor = auditor;
     }
 
-    public Especialidade criar(String nome) {
+    public Especialidade criar(String nome, Ator ator) {
         var e = new Especialidade(UUID.randomUUID(), nome);
         especialidades.inserir(e);
+        auditor.registrar(ator, Acao.ESPECIALIDADE_CRIADA, e.id());
         return e;
     }
 
@@ -33,19 +36,21 @@ public class EspecialidadeService {
         return especialidades.listar();
     }
 
-    public Especialidade renomear(UUID id, String nome) {
+    public Especialidade renomear(UUID id, String nome, Ator ator) {
         var e = new Especialidade(id, nome);
         if (!especialidades.renomear(e)) {
             throw new NaoEncontradoException("especialidade não encontrada");
         }
+        auditor.registrar(ator, Acao.ESPECIALIDADE_EDITADA, id);
         return e;
     }
 
-    public void excluir(UUID id) {
+    public void excluir(UUID id, Ator ator) {
         especialidades.buscarParaExcluir(id).orElseThrow(() -> new NaoEncontradoException("especialidade não encontrada"));
         if (medicos.existeAtivoNaEspecialidade(id)) {
             throw new ConflitoException("especialidade em uso por médico ativo");
         }
         especialidades.desativar(id);
+        auditor.registrar(ator, Acao.ESPECIALIDADE_EXCLUIDA, id);
     }
 }
