@@ -10,7 +10,7 @@ O dono do projeto delegou as decisões de negócio e os testes e2e a um agente P
 3. O agente dev implementa até a suíte inteira ficar verde, incluindo as fatias anteriores. Ele não altera os testes; teste errado volta ao PO.
 4. PR da branch `feat/NNN-<fatia>` para `main`. O merge é do dono.
 
-Fatias: 0 esqueleto, 1 cadastros, 2 agendar, 3 cancelar, 4 lembretes, 5 relatórios, 6 Cassandra + Grafana, 7 front Angular, 8 Kubernetes. As fatias 6 a 8 ainda não têm spec.
+Fatias: 0 esqueleto, 1 cadastros, 2 agendar, 3 cancelar, 4 lembretes, 5 relatórios, 6 Cassandra + Grafana, 7 front Angular, 8 Kubernetes. As fatias 7 e 8 ainda não têm spec.
 
 ## Plataforma
 - Java 21 + Spring Boot, projetos Maven independentes, cada um com `mvnw` e Dockerfile.
@@ -27,6 +27,11 @@ Fatias: 0 esqueleto, 1 cadastros, 2 agendar, 3 cancelar, 4 lembretes, 5 relatór
 - Migrations com Flyway, em cada serviço que tem schema. O Flyway usa conexão própria, sem os limites de tempo do serviço.
 - Todo serviço limita o tempo de espera pelo banco no `application.yml`. Banco parado ou pendurado dá 503 em até cerca de 10 s.
 - Exclusão é sempre lógica (`ativo=false`). Unicidade vale só entre ativos.
+
+## Logs e auditoria
+- Logs dos quatro serviços e auditoria do MS Consultas vão para o Cassandra, pelo appender de `libs/`. Detalhes na [006](006-logs-auditoria.md).
+- Cassandra fora do ar nunca afeta os serviços: os registros desse período são descartados.
+- Logs ficam 30 dias; auditoria, 1 ano. A auditoria só guarda identificadores, sem dado pessoal.
 
 ## Segurança
 - Keycloak, realm `hospital`, papéis `ADMIN`, `MEDICO` e `PACIENTE` em `realm_access.roles`.
@@ -59,6 +64,7 @@ Fatias: 0 esqueleto, 1 cadastros, 2 agendar, 3 cancelar, 4 lembretes, 5 relatór
 - Datas são sempre calculadas a partir do relógio, nunca fixas.
 - Sem reset: cada teste cria seus usuários pela Admin API do Keycloak e usa dados e períodos únicos. Só o ADMIN é seed.
 - O que o e2e não enxerga (concorrência, mensagem repetida, evict de cache) é testado no próprio serviço.
+- Logs e auditoria têm verificação própria em `e2e/smoke/`, que lê o Cassandra e o Grafana.
 
 ## Desvios do diagrama
 - MS Relatórios usa Redis; no diagrama, só o MS Consultas.
