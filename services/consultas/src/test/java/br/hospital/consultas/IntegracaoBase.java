@@ -15,7 +15,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "spring.datasource.hikari.connection-timeout=1000",
         "app.consumer.espera-inicial=200ms",
         "app.consumer.espera-maxima=1s"})
-@org.springframework.context.annotation.Import(RelogioDeTeste.class)
+@org.springframework.context.annotation.Import({RelogioDeTeste.class, GravadorDeAuditoria.class})
 abstract class IntegracaoBase {
 
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17.12");

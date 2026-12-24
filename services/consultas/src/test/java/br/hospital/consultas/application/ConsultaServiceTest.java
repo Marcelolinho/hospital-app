@@ -41,7 +41,7 @@ class ConsultaServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new ConsultaService(consultas, medicos, pacientes, Clock.fixed(AGORA, ZoneOffset.UTC), eventos);
+        service = new ConsultaService(consultas, medicos, pacientes, Clock.fixed(AGORA, ZoneOffset.UTC), eventos, mock(Auditor.class));
         var paciente = new Paciente(UUID.randomUUID(), "sub", "Ana", "52998224725", "+5511999990000");
         comando = new ComandoAgendar(UUID.randomUUID(), UUID.randomUUID(), "sub", INICIO);
         when(pacientes.buscarParaAgendar("sub")).thenReturn(Optional.of(paciente));

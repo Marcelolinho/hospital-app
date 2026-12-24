@@ -1,11 +1,63 @@
 # Só para desenvolvimento: as senhas abaixo não valem fora daqui.
 name: hospital-app
 
+x-cassandra-log: &cassandra-log
+  # Sem esta variável o serviço só usa o console. Nenhum serviço depende do Cassandra em depends_on.
+  CASSANDRA_CONTACT_POINTS: cassandra:9042
+  CASSANDRA_DATACENTER: datacenter1
+
 x-keycloak-jwt: &keycloak-jwt
   KEYCLOAK_ISSUER_URI: http://localhost:8081/realms/hospital
   KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/hospital/protocol/openid-connect/certs
 
 services:
+  cassandra:
+    image: cassandra:5.0.9
+    environment:
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    volumes:
+      - cassandradata:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT now() FROM system.local' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+
+  # roda uma vez e termina (schema idempotente); só o Grafana espera por ele
+  cassandra-schema:
+    image: cassandra:5.0.9
+    command: ["cqlsh", "cassandra", "-f", "/schema.cql"]
+    volumes:
+      - ./cassandra/schema.cql:/schema.cql:ro
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    restart: "no"
+
+  grafana:
+    build: ./grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      cassandra-schema:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
   kafka:
     image: apache/kafka:4.4.0
     environment:
@@ -83,8 +135,10 @@ services:
     build:
       context: ..
       dockerfile: services/consultas/Dockerfile
+    # a fila de eventos do Kafka usa até 10 s no encerramento e o Cassandra mais 3 s: o padrão (10 s) cortaria
+    stop_grace_period: 20s
     environment:
-      <<: *keycloak-jwt
+      <<: [*cassandra-log, *keycloak-jwt]
       DB_URL: jdbc:postgresql://postgres:5432/hospital
       DB_USER: hospital
       DB_PASSWORD: ${POSTGRES_PASSWORD:-hospital}
@@ -110,8 +164,9 @@ services:
     build:
       context: ..
       dockerfile: services/gateway/Dockerfile
+    stop_grace_period: 20s
     environment:
-      <<: *keycloak-jwt
+      <<: [*cassandra-log, *keycloak-jwt]
       CONSULTAS_URL: http://consultas:8080
       RELATORIOS_URL: http://relatorios:8080
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -152,7 +207,9 @@ services:
     build:
       context: ..
       dockerfile: services/lembretes/Dockerfile
+    stop_grace_period: 20s
     environment:
+      <<: *cassandra-log
       DB_URL: jdbc:postgresql://postgres:5432/hospital
       DB_USER: lembretes
       DB_PASSWORD: ${LEMBRETES_DB_PASSWORD:-lembretes}
@@ -178,8 +235,9 @@ services:
     build:
       context: ..
       dockerfile: services/relatorios/Dockerfile
+    stop_grace_period: 20s
     environment:
-      <<: *keycloak-jwt
+      <<: [*cassandra-log, *keycloak-jwt]
       DB_URL: jdbc:postgresql://postgres:5432/hospital
       DB_USER: relatorios
       DB_PASSWORD: ${RELATORIOS_DB_PASSWORD:-relatorios}
@@ -200,3 +258,4 @@ services:
 
 volumes:
   pgdata:
+  cassandradata:

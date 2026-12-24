@@ -1,0 +1,126 @@
+{
+  "uid": "auditoria",
+  "title": "Auditoria",
+  "tags": [
+    "hospital"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Auditoria",
+      "datasource": {
+        "type": "hadesarchitect-cassandra-datasource",
+        "uid": "cassandra"
+      },
+      "gridPos": {
+        "h": 26,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "hadesarchitect-cassandra-datasource",
+            "uid": "cassandra"
+          },
+          "queryType": "query",
+          "rawQuery": true,
+          "target": "SELECT mes, instante, acao, recurso_tipo, recurso_id, ator_papel, ator_sub, motivo FROM hospital.auditoria WHERE mes IN ('${__from:date:YYYY-MM}', '${__to:date:YYYY-MM}') AND instante > $__timeFrom AND instante < $__timeTo LIMIT 1000"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "mes": true
+            },
+            "renameByName": {
+              "instante": "Instante",
+              "acao": "Ação",
+              "recurso_tipo": "Recurso",
+              "recurso_id": "Id do recurso",
+              "ator_papel": "Papel",
+              "ator_sub": "Sub do ator",
+              "motivo": "Motivo"
+            },
+            "indexByName": {
+              "instante": 0,
+              "acao": 1,
+              "recurso_tipo": 2,
+              "recurso_id": 3,
+              "ator_papel": 4,
+              "ator_sub": 5,
+              "motivo": 6
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Instante",
+            "desc": true
+          }
+        ],
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mensagem"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 600
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Exceção"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 400
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}

@@ -25,6 +25,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** O que o e2e não enxerga: concorrência e ordenação entre páginas, contra um Postgres real. */
 class CadastrosIntegracaoTest extends IntegracaoBase {
 
+    private static final br.hospital.consultas.application.Ator ADMIN =
+            new br.hospital.consultas.application.Ator("admin", br.hospital.consultas.domain.Papel.ADMIN);
     private static final int RODADAS = 30;
 
     @Autowired EspecialidadeService especialidades;
@@ -96,14 +98,14 @@ class CadastrosIntegracaoTest extends IntegracaoBase {
     @Test
     void excluirEspecialidadeEVincularMedicoNuncaDeixamMedicoAtivoEmEspecialidadeExcluida() throws Exception {
         for (int n = 0; n < RODADAS; n++) {
-            var esp = especialidades.criar("Esp " + UUID.randomUUID());
+            var esp = especialidades.criar("Esp " + UUID.randomUUID(), ADMIN);
             var r = emParalelo(
                     () -> {
-                        especialidades.excluir(esp.id());
+                        especialidades.excluir(esp.id(), ADMIN);
                         return "excluida";
                     },
                     () -> medicos.criar("Dr " + UUID.randomUUID(), "%06d/SP".formatted((int) (Math.random() * 1_000_000)),
-                            esp.id(), UUID.randomUUID()));
+                            esp.id(), UUID.randomUUID(), ADMIN));
 
             // cada resultado é um sucesso ou uma recusa de negócio; nunca erro de banco
             for (Object o : r) {

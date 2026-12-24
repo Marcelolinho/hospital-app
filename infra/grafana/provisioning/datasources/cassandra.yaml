@@ -1,0 +1,13 @@
+apiVersion: 1
+datasources:
+  - name: Cassandra
+    uid: cassandra
+    type: hadesarchitect-cassandra-datasource
+    access: proxy
+    url: cassandra:9042
+    isDefault: true
+    editable: false
+    jsonData:
+      keyspace: hospital
+      consistency: ONE
+      timeout: 10000

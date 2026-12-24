@@ -26,9 +26,11 @@ public class ConsultaService {
     private final PacienteRepositorio pacientes;
     private final Clock clock;
     private final ApplicationEventPublisher eventos;
+    private final Auditor auditor;
 
     ConsultaService(ConsultaRepositorio consultas, MedicoRepositorio medicos, PacienteRepositorio pacientes, Clock clock,
-                    ApplicationEventPublisher eventos) {
+                    ApplicationEventPublisher eventos, Auditor auditor) {
+        this.auditor = auditor;
         this.consultas = consultas;
         this.medicos = medicos;
         this.pacientes = pacientes;
@@ -63,6 +65,7 @@ public class ConsultaService {
             var agendada = Consulta.agendada(c.id(), c.medicoId(), pacienteId, c.pacienteSub(), c.inicio(), agora);
             if (consultas.inserir(agendada)) {
                 eventos.publishEvent(new ConsultaProcessada(agendada, agora));
+                auditor.registrar(pedinte(c), Acao.CONSULTA_AGENDADA, c.id());
                 return;
             }
             if (consultas.existe(c.id())) {
@@ -81,6 +84,7 @@ public class ConsultaService {
         var rejeitada = consulta.rejeitada(motivo);
         if (consultas.inserir(rejeitada)) {
             eventos.publishEvent(new ConsultaProcessada(rejeitada, agora));
+            auditor.registrar(pedinte(c), Acao.CONSULTA_REJEITADA, c.id(), motivo.name());
         }
     }
 
@@ -96,7 +100,13 @@ public class ConsultaService {
         var cancelada = consulta.cancelar(admin, agora);
         consultas.gravarCancelada(cancelada);
         eventos.publishEvent(new ConsultaProcessada(cancelada, agora));
+        auditor.registrar(ator, Acao.CONSULTA_CANCELADA, id);
         return cancelada;
+    }
+
+    /** O ator do agendamento é o paciente que pediu (o sub veio do token, no gateway). */
+    private static Ator pedinte(ComandoAgendar c) {
+        return new Ator(c.pacienteSub(), Papel.PACIENTE);
     }
 
     /** Consulta fora do escopo do ator é 404, igual a inexistente. A permissão vale mesmo para o que veio do cache. */

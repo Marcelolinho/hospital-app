@@ -6,15 +6,12 @@ import br.hospital.consultas.application.Pagina;
 import br.hospital.consultas.domain.Consulta;
 import br.hospital.consultas.domain.Horario;
 import br.hospital.consultas.domain.Motivo;
-import br.hospital.consultas.domain.Papel;
 import br.hospital.consultas.domain.StatusConsulta;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,28 +41,20 @@ class ConsultaController {
 
     @GetMapping("/{id}")
     Resposta buscar(@PathVariable UUID id, Authentication auth) {
-        return Resposta.de(service.buscar(id, ator(auth)));
+        return Resposta.de(service.buscar(id, Atores.de(auth)));
     }
 
     @PostMapping("/{id}/cancelar")
     Resposta cancelar(@PathVariable UUID id, Authentication auth) {
-        return Resposta.de(service.cancelar(id, ator(auth)));
+        return Resposta.de(service.cancelar(id, Atores.de(auth)));
     }
 
     @GetMapping
     Pagina<Resposta> listar(Authentication auth, @RequestParam(required = false) String de,
                             @RequestParam(required = false) String ate, @RequestParam(defaultValue = "0") int page,
                             @RequestParam(defaultValue = "20") int size) {
-        var p = service.listar(ator(auth), Datas.instante(de), Datas.instante(ate), page, size);
+        var p = service.listar(Atores.de(auth), Datas.instante(de), Datas.instante(ate), page, size);
         return new Pagina<>(p.content().stream().map(Resposta::de).toList(), p.page(), p.size(), p.totalElements(),
                 p.totalPages());
-    }
-
-    /** Papel de maior privilégio do token: ADMIN, depois MEDICO, depois PACIENTE. */
-    private static Ator ator(Authentication auth) {
-        Papel papel = Arrays.stream(Papel.values())
-                .filter(p -> auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_" + p)))
-                .findFirst().orElseThrow();
-        return new Ator(((Jwt) auth.getPrincipal()).getSubject(), papel);
     }
 }

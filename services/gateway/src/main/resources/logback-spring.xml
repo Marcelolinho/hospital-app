@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Console como sempre; o appender grava também no Cassandra se CASSANDRA_CONTACT_POINTS existir. O driver e o Netty
+     só aparecem no console (o appender os ignora, para não realimentar a fila). -->
+<configuration>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+  <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+  <appender name="CASSANDRA" class="br.hospital.log.CassandraLogAppender">
+    <servico>gateway</servico>
+  </appender>
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+    <appender-ref ref="CASSANDRA"/>
+  </root>
+</configuration>

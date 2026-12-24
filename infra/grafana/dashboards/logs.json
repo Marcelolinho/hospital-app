@@ -1,0 +1,157 @@
+{
+  "uid": "logs",
+  "title": "Logs dos serviços",
+  "tags": [
+    "hospital"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Logs",
+      "datasource": {
+        "type": "hadesarchitect-cassandra-datasource",
+        "uid": "cassandra"
+      },
+      "gridPos": {
+        "h": 26,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "hadesarchitect-cassandra-datasource",
+            "uid": "cassandra"
+          },
+          "queryType": "query",
+          "rawQuery": true,
+          "target": "SELECT servico, instante, nivel, logger, mensagem, excecao FROM hospital.logs_aplicacao WHERE servico = '${servico}' AND dia IN ('${__from:date:YYYY-MM-DD}', '${__to:date:YYYY-MM-DD}') AND instante > $__timeFrom AND instante < $__timeTo LIMIT 1000"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "servico": true
+            },
+            "renameByName": {
+              "instante": "Instante",
+              "nivel": "Nível",
+              "logger": "Logger",
+              "mensagem": "Mensagem",
+              "excecao": "Exceção"
+            },
+            "indexByName": {
+              "instante": 0,
+              "nivel": 1,
+              "logger": 2,
+              "mensagem": 3,
+              "excecao": 4
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Instante",
+            "desc": true
+          }
+        ],
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mensagem"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 600
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Exceção"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 400
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "servico",
+        "label": "Serviço",
+        "type": "custom",
+        "query": "gateway,consultas,lembretes,relatorios",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "consultas",
+          "value": "consultas"
+        },
+        "options": [
+          {
+            "text": "gateway",
+            "value": "gateway",
+            "selected": false
+          },
+          {
+            "text": "consultas",
+            "value": "consultas",
+            "selected": true
+          },
+          {
+            "text": "lembretes",
+            "value": "lembretes",
+            "selected": false
+          },
+          {
+            "text": "relatorios",
+            "value": "relatorios",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  }
+}
